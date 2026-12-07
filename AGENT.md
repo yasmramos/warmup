@@ -4,8 +4,8 @@
 > (Claude, Copilot, Cursor, Aider, etc.) que trabaje en Warmup. Léelo entero antes de tocar
 > código. Si algo no está aquí, pregunta antes de improvisar.
 >
-> **Última actualización**: 2025-01-XX
-> **Versión del proyecto**: 0.1.0-SNAPSHOT
+> **Última actualización**: 2026-12-07
+> **Versión del proyecto**: 1.0.0-SNAPSHOT
 > **Branch actual**: `develop`
 
 ---
@@ -81,7 +81,7 @@ test(core): add P0 regression tests for register() invalidation
 docs(readme): rewrite positioning as "DI compile-time for JavaFX"
 perf(core): use LongAdder for metrics counters
 build(maven): add maven-central profile with GPG signing
-ci(github): add matrix build for JDK 17 and 21
+ci(github): add matrix build for JDK 21
 chore(deps): bump ASM from 9.5 to 9.6
 text
 
@@ -214,7 +214,7 @@ resolve(Class) → ClassValue.get() → ResolvedBeanDefinition
                                           └─ fallback → createViaReflection
 
 5. Reglas de código
-5.1. Java 17 (LTS)
+5.1. Java 21 (LTS)
 
     Usar records para value objects (InjectionPoint, Dependency, FxView).
 
@@ -246,7 +246,7 @@ resolve(Class) → ClassValue.get() → ResolvedBeanDefinition
 
     Usar ClassWriter.COMPUTE_FRAMES (no COMPUTE_MAXS).
 
-    Usar V17 (Java 17) como versión de bytecode.
+    Usar V17 como versión de bytecode generado (compatible con consumidores en Java 17); el código fuente se compila con release 21.
 
     Chunking obligatorio: si generas >150 beans en un static { } o método, dividir en initChunk_N (límite 64KB por método).
 
@@ -512,9 +512,9 @@ Regla: si un agente ve una issue de P2, etiquetar como 0.2.0 y no implementar.
 
 10.5. No publicar sin README que venda
 
-    ❌ 0.1.0-alpha con README "DI Framework" (genérico).
+    ❌ 1.0.0 con README "DI Framework" (genérico).
 
-    ✅ 0.1.0-alpha con README "El DI compile-time para JavaFX" (posicionamiento claro).
+    ✅ 1.0.0 con README "El DI compile-time para JavaFX" (posicionamiento claro).
 
 10.6. No usar reflection en producción
 
@@ -569,11 +569,11 @@ Regla: si un agente ve una issue de P2, etiquetar como 0.2.0 y no implementar.
 
     Cobertura: los 12 bugs P0 (ver §7).
 
-11.2. Tests de integración (obligatorios antes de 0.1.0)
+11.2. Tests de integración (obligatorios antes de 1.0.0)
 
     Ubicación: warmup-core/src/test/java/io/github/yasmramos/warmup/core/integration/.
 
-    Cobertura: 25 tests (ver §14).
+    Cobertura: tests de integración en `integration/` (ver §14).
 
     Anotaciones: usar @Singleton, @Inject, @Value, @Lazy, @Named, @Primary, @Order, @DependsOn, @Profile, @Conditional, @EventListener.
 
@@ -648,7 +648,7 @@ mvn -pl warmup-processor compile -Dmaven.compiler.debug=true     # debug info
 12.5. Native-image (cuando esté listo)
 bash
 
-native-image -cp target/warmup-core-0.1.0-alpha.jar \
+native-image -cp target/warmup-core-1.0.0-SNAPSHOT.jar \
              -H:Name=myapp \
              -H:+ReportExceptionStackTraces \
              --no-fallback
@@ -708,47 +708,21 @@ git push origin feature/container-fix-classvalue-invalidation
 
     DECISIONS.md — decisiones de diseño (pendiente).
 
-14. Plan de acción actual (semana 1-4)
+14. Estado actual y próximos pasos
 
-    Estado: Warmup está en 0.1.0-SNAPSHOT. Objetivo: publicar 0.1.0-alpha en 4 semanas.
+    Estado: Warmup está en 1.0.0-SNAPSHOT sobre `develop`.
 
-Semana 1: Bugs P0 (Fase 1)
+    Completado:
+    - Fase 1: 12 bugs P0 con tests de regresión en `integration/p0/`.
+    - Fase 2: DependencyGraph, requireDependency, InjectionPoint, accessor classes, chunked init y AutoCloseable.
+    - Build/CI: JDK 21 (release 21) y bytecode generado V17.
 
-    Día 1-2: 4 bugs del Container (7.1.1 a 7.1.4) + tests.
+    Próximos pasos:
+    - Reconciliar README y docs con el posicionamiento JavaFX-first.
+    - Refactorizar Container, WarmupProcessor y FxLoader (god classes) con tests.
+    - GraalVM native-image funcional y ejemplo javafx-taskapp.
+    - Congelar API pública y preparar 1.0.0.
 
-    Día 3: 4 bugs del WarmupProcessor (7.2.1 a 7.2.4) + tests.
-
-    Día 4: 3 bugs del FxLoader (7.3.1 a 7.3.3) + 1 del WarmupApplication (7.4.1) + tests.
-
-    Día 5: verificar que los 12 tests P0 pasan en local y en CI.
-
-Semana 2: Portar piezas de Veld (Fase 2)
-
-    Día 1: DependencyGraph (30 min) + requireDependency (30 min) + tests.
-
-    Día 2-4: InjectionPoint + refactor BeanDefinition (6-8h).
-
-    Día 5: accessor classes (4-6h) + chunked init (3-4h) + AutoCloseable (1h).
-
-Semana 3: Tests de integración (Fase 3)
-
-    Día 1-2: 8 tests P0 (ver §11.1).
-
-    Día 3-4: 12 tests P1.
-
-    Día 5: 5 tests P2.
-
-Semana 4: Refactorización (Fase 4)
-
-    Día 1-2: refactor Container (extraer ValueResolver, EventListenerRegistrar, OrderingResolver, DependsOnResolver, WarmupCoordinator).
-
-    Día 3-4: refactor WarmupProcessor (extraer BeanDiscovery, DependencyExtractor, FactoryGenerator, RegistrarGenerator, MarkerCodec, AnnotationHelper).
-
-    Día 5: refactor FxLoader (extraer FxHotReload, FxControllerFactory).
-
-Al final de la semana 4: Warmup es 9.5/10 técnico, con 12 bugs resueltos, 25 tests, 5 features de Veld portadas, y código refactorizado.
-
-Siguiente: Fase 5-9 (API, docs, ejemplo, GraalVM, testing) para 0.1.0-alpha.
 15. Qué hacer si algo no está aquí
 
     Si es un bug nuevo:
