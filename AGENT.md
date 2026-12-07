@@ -1,85 +1,86 @@
-# AGENT.md — Guía para agentes de IA en Warmup
+# AGENT.md — Guide for AI agents in Warmup
 
-> **Propósito**: Este archivo es la **fuente única de verdad** para cualquier agente de IA
-> (Claude, Copilot, Cursor, Aider, etc.) que trabaje en Warmup. Léelo entero antes de tocar
-> código. Si algo no está aquí, pregunta antes de improvisar.
+> **Purpose**: This file is the **single source of truth** for any AI agent
+> (Claude, Copilot, Cursor, Aider, etc.) working on Warmup. Read it in full before touching
+> code. If something is not here, ask before improvising.
 >
-> **Última actualización**: 2026-12-07
-> **Versión del proyecto**: 1.0.0-SNAPSHOT
-> **Branch actual**: `develop`
+> **Last updated**: 2026-12-07
+> **Project version**: 1.0.0-SNAPSHOT
+> **Current branch**: `develop`
 >
-> **Idioma**: todo lo que se commitea o publica va en **inglés** (ver §1.1).
+> **Language**: everything committed or published is written in **English** (see §1.1).
 
 ---
 
-## 1. Idioma y estilo
+## 1. Language and style
 
-### 1.1. Idioma
-- **Todo el contenido que se commitea o publica va en inglés, sin excepciones**: código,
-  identificadores, comentarios, Javadoc, mensajes de commit, nombres de rama, títulos y
-  descripciones de PR/MR, documentación (README, `docs/`, CHANGELOG), tests, configuración y
-  mensajes de error de compilación/runtime.
-- **Discusión con el humano**: español permitido en el chat si el humano escribe en español.
-- **Regla práctica**: si el texto puede acabar en el repositorio, en un PR, en una release note
-  o en un log visible para el usuario, se escribe en inglés.
+### 1.1. Language
+- **All content that is committed or published is written in English, without exceptions**: code,
+  identifiers, comments, Javadoc, commit messages, branch names, PR/MR titles and
+  descriptions, documentation (README, `docs/`, CHANGELOG), tests, configuration and
+  compile-time/runtime error messages.
+- **Discussion with the human**: Spanish is allowed in chat when the human writes in Spanish.
+- **Rule of thumb**: if the text can end up in the repository, in a PR, in a release note
+  or in a log visible to the user, write it in English.
 
 ### 1.2. Javadoc
-- **Obligatorio** en toda clase/método `public` o `protected`.
-- **Opcional** en `private`/`package-private` (pero recomendado si la lógica no es obvia).
-- Incluir `@param`, `@return`, `@throws`, `@since` (versión), y `@see` cuando aplique.
-- Usar `<p>` para párrafos, `<ul>` para listas, `{@code ...}` para código inline.
-- **Ejemplos**:
-  - `WarmupApplication.java` (Javadoc ejemplar de clase base).
-  - `Container.reload(String)` (Javadoc ejemplar de método complejo).
-- **Prohibido**: `@author` (el repo ya tiene autor), Javadoc vacío (`/** */`), Javadoc que repite el nombre del método.
+- **Mandatory** on every `public` or `protected` class/method.
+- **Optional** on `private`/`package-private` (but recommended when the logic is not obvious).
+- Include `@param`, `@return`, `@throws`, `@since` (version), and `@see` when applicable.
+- Use `<p>` for paragraphs, `<ul>` for lists, `{@code ...}` for inline code.
+- **Examples**:
+  - `WarmupApplication.java` (exemplary class-level Javadoc).
+  - `Container.reload(String)` (exemplary Javadoc for a complex method).
+- **Forbidden**: `@author` (the repo already has an author), empty Javadoc (`/** */`), Javadoc that repeats the method name.
 
-### 1.3. Comentarios inline
-- **Solo para "por qué"**, no para "qué". El código dice el qué.
-- **Prohibido**: `// incrementa i`, `// llama al método`, `// TODO` sin issue, `// FIXME` sin issue.
-- **Preferido**: `// OPTIMIZATION: skip singleton cache lookup for prototypes`, `// PHASE 2: inject deferred dependencies after publishing instance`.
-- **TODOs**: siempre con issue (`// TODO(#123): ...`) o con contexto (`// TODO: add timeout when X is implemented`).
+### 1.3. Inline comments
+- **Only for "why"**, not for "what". The code says what.
+- **Forbidden**: `// increment i`, `// call the method`, `// TODO` without an issue, `// FIXME` without an issue.
+- **Preferred**: `// OPTIMIZATION: skip singleton cache lookup for prototypes`, `// PHASE 2: inject deferred dependencies after publishing instance`.
+- **TODOs**: always with an issue (`// TODO(#123): ...`) or with context (`// TODO: add timeout when X is implemented`).
 
-### 1.4. Nombres
-- **Inglés**, camelCase, descriptivos.
-- **Prohibido**: `tmp`, `data`, `foo`, `bar`, `x1`, `doStuff()`, `handle()`, `process()`, `manager`, `helper`, `util`, `service` (a secas).
-- **Preferido**: `resolvedDefinition`, `factoryCache`, `injectDeferredDependencies()`, `isPrototypeController()`, `registeredScenes`.
+### 1.4. Names
+- **English**, camelCase, descriptive.
+- **Forbidden**: `tmp`, `data`, `foo`, `bar`, `x1`, `doStuff()`, `handle()`, `process()`, `manager`, `helper`, `util`, `service` (bare).
+- **Preferred**: `resolvedDefinition`, `factoryCache`, `injectDeferredDependencies()`, `isPrototypeController()`, `registeredScenes`.
 
 ---
 
-## 2. Workflow de Git y commits
+## 2. Git workflow and commits
 
 ### 2.1. Branch strategy
-- **`develop`**: rama de integración. Todo se mergea aquí primero.
-- **`main`**: solo para releases (merge desde `develop`).
-- **Feature branches**: `feature/<scope>-<short-desc>` cortadas desde `develop`.
-  - Ejemplo: `feature/container-fix-classvalue-invalidation`.
+- **`develop`**: integration branch. Everything is merged here first.
+- **`main`**: releases only (merge from `develop`).
+- **Feature branches**: `feature/<scope>-<short-desc>` cut from `develop`.
+  - Example: `feature/container-fix-classvalue-invalidation`.
 - **Bugfix branches**: `fix/<scope>-<short-desc>`.
-  - Ejemplo: `fix/processor-registrar-collision`.
-- **Hotfix branches**: `hotfix/<scope>-<short-desc>` (desde `main`, merge a `main` y `develop`).
+  - Example: `fix/processor-registrar-collision`.
+- **Hotfix branches**: `hotfix/<scope>-<short-desc>` (from `main`, merge to `main` and `develop`).
 - **Docs branches**: `docs/<short-desc>`.
 - **Refactor branches**: `refactor/<scope>-<short-desc>`.
 
-### 2.2. Commits (Conventional Commits, inglés)
-- **Formato**: `<type>(<scope>): <subject>`
-- **Tipos permitidos**:
-  - `feat`: nueva feature (para el usuario).
+### 2.2. Commits (Conventional Commits, English)
+- **Format**: `<type>(<scope>): <subject>`
+- **Allowed types**:
+  - `feat`: new feature (for the user).
   - `fix`: bugfix.
-  - `docs`: solo documentación.
-  - `style`: formato (no cambia lógica).
-  - `refactor`: cambio de código (no nueva feature, no bugfix).
-  - `perf`: mejora de rendimiento.
-  - `test`: añadir/corregir tests.
-  - `build`: cambios en build system (Maven, Gradle, CI).
-  - `ci`: cambios en CI config.
-  - `chore`: tareas de mantenimiento (deps, versiones).
-  - `revert`: revertir commit anterior.
-- **Scopes permitidos**:
+  - `docs`: documentation only.
+  - `style`: formatting (does not change logic).
+  - `refactor`: code change (not a new feature, not a bugfix).
+  - `perf`: performance improvement.
+  - `test`: add/fix tests.
+  - `build`: changes to the build system (Maven, Gradle, CI).
+  - `ci`: changes to CI configuration.
+  - `chore`: maintenance tasks (deps, versions).
+  - `revert`: revert a previous commit.
+- **Allowed scopes**:
   - `core`, `processor`, `javafx`, `benchmarks`, `examples`, `test`, `docs`, `ci`, `build`, `deps`, `release`.
-  - Si no encaja ninguno, usar el nombre del módulo (`asm`, `spi`, `native`).
-- **Subject**: imperativo, sin punto final, ≤72 caracteres.
-- **Body** (opcional): "por qué", no "qué". Líneas ≤100 caracteres.
-- **Footer** (opcional): `BREAKING CHANGE: ...`, `Closes #123`, `Refs #456`.
-- **Ejemplos válidos**:
+  - If none fits, use the module name (`asm`, `spi`, `native`).
+- **Subject**: imperative, no trailing period, ≤72 characters.
+- **Body** (optional): "why", not "what". Lines ≤100 characters.
+- **Footer** (optional): `BREAKING CHANGE: ...`, `Closes #123`, `Refs #456`.
+- **Valid examples**:
+```text
 fix(core): invalidate ClassValue when register() is called post-startup
 feat(processor): generate DependencyGraph cycle detection
 refactor(core): extract ValueResolver from Container
@@ -89,19 +90,20 @@ perf(core): use LongAdder for metrics counters
 build(maven): add maven-central profile with GPG signing
 ci(github): add matrix build for JDK 21
 chore(deps): bump ASM from 9.5 to 9.6
-text
+```
 
-- **Ejemplos inválidos**:
-
-fix: bug ← falta scope y subject descriptivo
-Fix: Register bean. ← mayúscula y punto final
-feat(core): Added new feature ← pasado, no imperativo
-update stuff ← falta type y scope
-WIP ← no usar WIP, usar draft PR
+- **Invalid examples**:
+```text
+fix: bug ← missing scope and descriptive subject
+Fix: Register bean. ← capitalized and trailing period
+feat(core): Added new feature ← past tense, not imperative
+update stuff ← missing type and scope
+WIP ← do not use WIP, use a draft PR
+```
 
 ### 2.3. Pull Requests
-- **Título**: mismo formato que commit (Conventional Commits).
-- **Descripción**:
+- **Title**: same format as a commit (Conventional Commits).
+- **Description**:
 ```markdown
 ## What
 [Brief description of the change]
@@ -121,95 +123,94 @@ WIP ← no usar WIP, usar draft PR
 - [ ] CHANGELOG updated (if applicable)
 - [ ] No known P0 bugs reintroduced (see §7)
 - [ ] If public API is touched, it has been discussed with the human
-    Merge: squash & merge to develop (clean history).
+```
+- **Merge**: squash & merge to `develop` (clean history).
+- **Delete branch**: yes, after merge.
 
-    Delete branch: sí, tras merge.
+3. Project context
+3.1. What Warmup is
 
-3. Contexto del proyecto
-3.1. Qué es Warmup
+    Warmup is compile-time DI for JavaFX.
 
-    Warmup es el DI compile-time para JavaFX.
+    Niche: JavaFX desktop applications that want:
 
-    Nicho: aplicaciones de escritorio con JavaFX que quieren:
+        Instant startup (~100ms vs ~3s for Spring Boot).
 
-        Arranque instantáneo (~100ms vs ~3s de Spring Boot).
+        Low RAM (~50MB vs ~300MB for Spring Boot).
 
-        RAM baja (~50MB vs ~300MB de Spring Boot).
+        Hot reload of FXML, CSS and (in 0.2.0) beans.
 
-        Hot-reload de FXML, CSS y (en 0.2.0) beans.
+        GraalVM native (no reflection in production).
 
-        GraalVM nativo (sin reflection en producción).
+        @FxController + FxLoader with automatic injection.
 
-        @FxController + FxLoader con inyección automática.
+    It is not: another generic DI framework (Avaje/Dagger/Guice already exist).
 
-    No es: otro DI genérico (Avaje/Dagger/Guice ya existen).
+    Target audience: JavaFX developers who hate Spring Boot for desktop.
 
-    Público objetivo: desarrolladores JavaFX que odian Spring Boot para desktop.
+3.2. Design philosophy
 
-3.2. Filosofía de diseño
+    Compile-time > reflection: the annotation processor generates ASM bytecode, not source.
 
-    Compile-time > reflection: el annotation processor genera bytecode ASM, no source.
+    Dynamic > static: Container with ClassValue, hot reload, register() after startup.
 
-    Dinámico > estático: Container con ClassValue, hot-reload, register() post-startup.
+    Fail-fast > fail-silent: requireDependency at runtime, DependencyGraph at compile time.
 
-    Fail-fast > fail-silent: requireDependency en runtime, DependencyGraph en compile-time.
-
-    JavaFX-first: @FxController, FxLoader, WarmupApplication son de primera clase.
+    JavaFX-first: @FxController, FxLoader, WarmupApplication are first-class.
 
     Modular: warmup-core, warmup-processor, warmup-javafx, warmup-benchmarks.
 
-    Sin dependencias externas innecesarias: ASM (necesario), JavaFX (solo en warmup-javafx), JMH (solo en warmup-benchmarks).
+    No unnecessary external dependencies: ASM (necessary), JavaFX (only in warmup-javafx), JMH (only in warmup-benchmarks).
 
-3.3. Relación con Veld
+3.3. Relationship with Veld
 
-    Veld (repo: yasmramos/veld) es el otro proyecto del mismo autor.
+    Veld (repo: yasmramos/veld) is the other project by the same author.
 
-    Veld es DI estático (static { } block, JavaPoet, sin runtime).
+    Veld is static DI (static { } block, JavaPoet, no runtime).
 
-    Warmup es DI dinámico (Container, ASM, hot-reload).
+    Warmup is dynamic DI (Container, ASM, hot reload).
 
-    NO fusionar Veld y Warmup. Solo portar piezas (ver §8).
+    Do NOT merge Veld and Warmup. Only port pieces (see §8).
 
-    Veld es "laboratorio" (experimentar). Warmup es "producto" (JavaFX).
+    Veld is a "laboratory" (experimentation). Warmup is a "product" (JavaFX).
 
-4. Arquitectura y módulos
-4.1. Estructura multi-módulo
-text
-
+4. Architecture and modules
+4.1. Multi-module structure
+```text
 warmup-parent/
 ├── warmup-core           # Container, Warmup, CompiledFactory, BeanDefinition, JITCompiler, NoOpJITCompiler, AsmJITCompiler
 ├── warmup-processor      # WarmupProcessor (annotation processor) + FactoryBytecodeGenerator
 ├── warmup-javafx         # FxLoader, FxController, FxView, WarmupApplication
 ├── warmup-benchmarks     # JMH benchmarks (compare vs Avaje, Spring, Guice)
-├── warmup-examples       # Ejemplos (javafx-taskapp, hello-world) [PENDIENTE]
-└── warmup-javafx-test    # Testing específico JavaFX [PENDIENTE, 0.2.0]
+├── warmup-examples       # Examples (javafx-taskapp, hello-world) [PENDING]
+└── warmup-javafx-test    # JavaFX-specific testing [PENDING, 0.2.0]
+```
 
-4.2. Dependencias entre módulos (¡NO romper!)
-text
-
-warmup-processor  →  warmup-core       (para anotaciones y CompiledFactory)
-warmup-javafx     →  warmup-core       (para Container, Warmup)
+4.2. Module dependencies (DO NOT break!)
+```text
+warmup-processor  →  warmup-core       (for annotations and CompiledFactory)
+warmup-javafx     →  warmup-core       (for Container, Warmup)
 warmup-benchmarks →  warmup-core, warmup-processor, Avaje, Spring, Guice
-warmup-core       →  (ninguna externa, ASM embebido)
+warmup-core       →  (no external dependencies, ASM embedded)
+```
 
-    warmup-core NO debe depender de warmup-javafx. Si necesitas algo de JavaFX en core, es un error de diseño.
+    warmup-core MUST NOT depend on warmup-javafx. If you need something from JavaFX in core, it is a design error.
 
-    warmup-processor NO debe depender de warmup-javafx. La integración con @FxController se hace por nombre cualificado (ver WarmupProcessor.processFxControllers()).
+    warmup-processor MUST NOT depend on warmup-javafx. Integration with @FxController is done by fully qualified name (see WarmupProcessor.processFxControllers()).
 
-    warmup-benchmarks puede depender de todo (es el único que sí).
+    warmup-benchmarks may depend on everything (it is the only one that may).
 
-4.3. Paths de resolución
+4.3. Resolution paths
 
-    Path A (compile-time): GeneratedFactoryRegistrar → CompiledFactory generada con ASM → sin reflection.
+    Path A (compile-time): GeneratedFactoryRegistrar → CompiledFactory generated with ASM → no reflection.
 
-    Path B (JIT runtime): AsmJITCompiler → compila factory en runtime → ClassLoader custom.
+    Path B (runtime JIT): AsmJITCompiler → compiles the factory at runtime → custom ClassLoader.
 
-    Fallback (reflection): createViaReflection → solo si no hay factory (o en native-image).
+    Fallback (reflection): createViaReflection → only when there is no factory (or in native-image).
 
-Regla: Path A siempre primero. Si resolvedDef.isCompileTime() == true, usar factory.get() (wired). Solo si no, JIT o reflection.
-4.4. Flujo de resolución (simplificado)
-text
-
+Rule: Path A always first. If resolvedDef.isCompileTime() == true, use factory.get() (wired). Only otherwise, use JIT or reflection.
+4.4. Resolution flow (simplified)
+```text
 resolve(Class) → ClassValue.get() → ResolvedBeanDefinition
                                           │
                                           ├─ isNotFound? → IllegalStateException
@@ -218,98 +219,99 @@ resolve(Class) → ClassValue.get() → ResolvedBeanDefinition
                                           ├─ cachedInstance != null? → return cached
                                           ├─ factory != null? → registry.getInstance(definition, factory)
                                           └─ fallback → createViaReflection
+```
 
-5. Reglas de código
+5. Code rules
 5.1. Java 21 (LTS)
 
-    Usar records para value objects (InjectionPoint, Dependency, FxView).
+    Use records for value objects (InjectionPoint, Dependency, FxView).
 
-    Usar sealed para jerarquías cerradas (si aplica).
+    Use sealed for closed hierarchies (when applicable).
 
-    Usar switch expressions cuando haya >2 ramas.
+    Use switch expressions when there are >2 branches.
 
-    Usar text blocks para strings multilínea (ASM descriptores, SQL, etc.).
+    Use text blocks for multi-line strings (ASM descriptors, SQL, etc.).
 
-    Usar var solo cuando el tipo es obvio por el lado derecho.
+    Use var only when the type is obvious from the right-hand side.
 
-    Usar Optional en APIs públicas, no en campos ni parámetros.
+    Use Optional in public APIs, not in fields or parameters.
 
-    Usar List.copyOf() para inmutabilidad defensiva.
+    Use List.copyOf() for defensive immutability.
 
-    Usar ConcurrentHashMap para caches, no HashMap + synchronized.
+    Use ConcurrentHashMap for caches, not HashMap + synchronized.
 
-    Usar ClassValue para caches por tipo (O(1) sin hash).
+    Use ClassValue for per-type caches (O(1) without hashing).
 
-    Usar LongAdder para contadores thread-safe (no AtomicLong si hay contención).
+    Use LongAdder for thread-safe counters (not AtomicLong under contention).
 
-    Usar System.Logger (JDK 9+), no SLF4J ni System.out.
+    Use System.Logger (JDK 9+), not SLF4J or System.out.
 
-    Prohibido: synchronized en métodos públicos (usar ReentrantLock o ConcurrentHashMap).
+    Forbidden: synchronized on public methods (use ReentrantLock or ConcurrentHashMap).
 
-    Prohibido: finalize() (usar Cleaner o AutoCloseable).
+    Forbidden: finalize() (use Cleaner or AutoCloseable).
 
-5.2. ASM (generación de bytecode)
+5.2. ASM (bytecode generation)
 
-    Usar ClassWriter.COMPUTE_FRAMES (no COMPUTE_MAXS).
+    Use ClassWriter.COMPUTE_FRAMES (not COMPUTE_MAXS).
 
-    Usar V17 como versión de bytecode generado (compatible con consumidores en Java 17); el código fuente se compila con release 21.
+    Use V17 as the generated bytecode version (compatible with Java 17 consumers); source code is compiled with release 21.
 
-    Chunking obligatorio: si generas >150 beans en un static { } o método, dividir en initChunk_N (límite 64KB por método).
+    Mandatory chunking: if you generate >150 beans in a static { } block or method, split into initChunk_N (64KB limit per method).
 
-    requireDependency obligatorio: toda dependencia requerida debe validarse con requireDependency(dep, "message").
+    Mandatory requireDependency: every required dependency must be validated with requireDependency(dep, "message").
 
-    unloadFactory obligatorio: en hot-reload, llamar jitCompiler.unloadFactory(type) para liberar metaspace.
+    Mandatory unloadFactory: on hot reload, call jitCompiler.unloadFactory(type) to release metaspace.
 
-    ClassLoader custom: para JIT, usar WarmupClassLoader (no ClassLoader.getSystemClassLoader()).
+    Custom ClassLoader: for JIT, use WarmupClassLoader (not ClassLoader.getSystemClassLoader()).
 
-    COMPUTE_FRAMES con getCommonSuperClass: override si es necesario para tipos no cargables.
+    COMPUTE_FRAMES with getCommonSuperClass: override if necessary for non-loadable types.
 
 5.3. Annotation Processor
 
-    process() debe devolver true solo si procesó algo. Si no hay anotaciones, devolver false.
+    process() must return true only if it processed something. If there are no annotations, return false.
 
-    process() debe tener try/catch global. Nunca lanzar excepciones no capturadas (rompe el build con stacktrace feo).
+    process() must have a global try/catch. Never throw uncaught exceptions (it breaks the build with an ugly stack trace).
 
-    Multi-round safety obligatorio: limpiar estado por round (discoveredComponents.clear(), etc.), solo acumular lo que debe (discoveredProfiles).
+    Mandatory multi-round safety: clear per-round state (discoveredComponents.clear(), etc.), accumulate only what should persist (discoveredProfiles).
 
-    Nunca cargar clases del container desde el processor (evita NoClassDefFoundError en -processorpath aislado). Usar strings/marcadores.
+    Never load container classes from the processor (avoids NoClassDefFoundError in an isolated -processorpath). Use strings/markers.
 
-    FilerException capturada: en multi-round, saltar generación duplicada con NOTE.
+    FilerException caught: in multi-round, skip duplicate generation with a NOTE.
 
-    Messager con prefijo: [Warmup] para NOTE, [Warmup ERROR] para ERROR.
+    Messager with prefix: [Warmup] for NOTE, [Warmup ERROR] for ERROR.
 
-    init() debe inicializar bytecodeGenerator: no en process() (se recrea por round).
+    init() must initialize bytecodeGenerator: not in process() (it is recreated per round).
 
 5.4. Testing
 
-    JUnit 5 (no JUnit 4).
+    JUnit 5 (not JUnit 4).
 
-    AssertJ para asserts fluidos (si está disponible; si no, assertEquals de JUnit).
+    AssertJ for fluent assertions (if available; otherwise JUnit assertEquals).
 
-    try-with-resources para Warmup (evita fugas de threads).
+    try-with-resources for Warmup (avoids thread leaks).
 
-    @BeforeEach con Warmup.builder().registerShutdownHook(false).build() (no contamina el JVM).
+    @BeforeEach with Warmup.builder().registerShutdownHook(false).build() (does not pollute the JVM).
 
-    @AfterEach con warmup.shutdown().
+    @AfterEach with warmup.shutdown().
 
-    Tests P0 (los 12 que ya identificamos) son obligatorios antes de tocar Container/Processor.
+    P0 tests (the 12 we already identified) are mandatory before touching Container/Processor.
 
-    Tests de integración: usar anotaciones (@Singleton, @Inject, etc.), no registro manual.
+    Integration tests: use annotations (@Singleton, @Inject, etc.), not manual registration.
 
 5.5. JavaFX
 
-    FxLoader solo desde el JavaFX Application Thread. Si no, usar Platform.runLater + CompletableFuture con timeout (30s).
+    FxLoader only from the JavaFX Application Thread. Otherwise, use Platform.runLater + CompletableFuture with a timeout (30s).
 
-    Scene.setRoot() para hot-reload, no new Scene() (a menos que no haya scene).
+    Scene.setRoot() for hot reload, not new Scene() (unless there is no scene).
 
-    Platform.runLater para tocar UI desde otros hilos.
+    Platform.runLater to touch the UI from other threads.
 
-    try-with-resources para WarmupApplication (o warmup.shutdown() en stop()).
+    try-with-resources for WarmupApplication (or warmup.shutdown() in stop()).
 
-    registerSceneForHotReload(Stage, FxView): preferido sobre (Stage, Parent) (permite múltiples stages).
+    registerSceneForHotReload(Stage, FxView): preferred over (Stage, Parent) (allows multiple stages).
 
-6. Convenciones de naming
-6.1. Paquetes
+6. Naming conventions
+6.1. Packages
 
     io.github.yasmramos.warmup.core.* — core.
 
@@ -317,15 +319,15 @@ resolve(Class) → ClassValue.get() → ResolvedBeanDefinition
 
     io.github.yasmramos.warmup.javafx.* — JavaFX.
 
-    io.github.yasmramos.warmup.annotations.* — anotaciones.
+    io.github.yasmramos.warmup.annotations.* — annotations.
 
-    io.github.yasmramos.warmup.asm.* — ASM (a mover a warmup-asm en 0.3.0).
+    io.github.yasmramos.warmup.asm.* — ASM (to be moved to warmup-asm in 0.3.0).
 
-    io.github.yasmramos.warmup.spi.* — SPI de extensiones (0.3.0).
+    io.github.yasmramos.warmup.spi.* — extension SPI (0.3.0).
 
-6.2. Clases
+6.2. Classes
 
-    Warmup (fachada), Container (core), WarmupApplication (JavaFX base).
+    Warmup (facade), Container (core), WarmupApplication (JavaFX base).
 
     FxLoader, FxController, FxView.
 
@@ -333,21 +335,21 @@ resolve(Class) → ClassValue.get() → ResolvedBeanDefinition
 
     BeanDefinition, ResolvedBeanDefinition, InjectionPoint, Dependency.
 
-    GeneratedFactoryRegistrar (generado).
+    GeneratedFactoryRegistrar (generated).
 
     DependencyGraph (processor).
 
     WarmupProcessor (processor).
 
-6.3. Métodos
+6.3. Methods
 
-    resolve(Class), get(Class), register(...), shutdown() (fachada).
+    resolve(Class), get(Class), register(...), shutdown() (facade).
 
     create(Object...), get(), wire(...), injectDeferred(...) (CompiledFactory).
 
     loadView(...), reloadFxml(...), reloadCss(...) (FxLoader).
 
-6.4. Anotaciones
+6.4. Annotations
 
     @Singleton, @Prototype, @Component, @Factory, @Bean.
 
@@ -359,196 +361,216 @@ resolve(Class) → ClassValue.get() → ResolvedBeanDefinition
 
     @FxController (JavaFX).
 
-6.5. Marcadores de string (processor → container)
+6.5. String markers (processor → container)
 
-    Colecciones: $$warmup:collection:<kind>:<declaredFqn>:<elementFqn>.
+    Collections: $$warmup:collection:<kind>:<declaredFqn>:<elementFqn>.
 
     Optional: $$warmup:optional:java.util.Optional:<elementFqn>.
 
-    @Value tipado: $$warmup:value:<declaredFqn>:<elementFqn>:<expression>.
+    Typed @Value: $$warmup:value:<declaredFqn>:<elementFqn>:<expression>.
 
-    Nunca cambiar el formato sin actualizar ambos lados (processor y container).
+    Never change the format without updating both sides (processor and container).
 
-7. Bugs P0 conocidos (¡NO los reintroduzcas!)
+7. Known P0 bugs (DO NOT reintroduce them!)
 
-    Regla: cada bug P0 tiene un test P0 asociado. Si un cambio rompe ese test, es un bug P0 nuevo.
-    Ubicación de tests P0: warmup-core/src/test/java/io/github/yasmramos/warmup/core/integration/p0/.
+    Rule: every P0 bug has an associated P0 test. If a change breaks that test, it is a new P0 bug.
+    P0 test location: warmup-core/src/test/java/io/github/yasmramos/warmup/core/integration/p0/.
 
 7.1. Container (4 bugs)
-#	Bug	Test P0
-7.1.1	register() no invalida ClassValue → "registré un bean y no lo encuentra"	bug1_register_afterFailedResolve_findsBean
-7.1.2	Prototype con @Lazy no inyecta deferred → instancia con null	bug2_prototype_withLazyField_injectsDependency
-7.1.3	resolve(Class) no llama onInit con deferred → @PostConstruct no se ejecuta	bug3_postConstruct_runsWhenResolvedByType
-7.1.4	dependsOnInProgress global (no ThreadLocal) → falso positivo en concurrencia	bug4_dependsOn_parallelResolve_noFalsePositive
+```text
+#       Bug     P0 test
+7.1.1   register() does not invalidate ClassValue → "I registered a bean and it cannot find it"        bug1_register_afterFailedResolve_findsBean
+7.1.2   Prototype with @Lazy does not inject deferred → instance with null    bug2_prototype_withLazyField_injectsDependency
+7.1.3   resolve(Class) does not call onInit with deferred → @PostConstruct does not run      bug3_postConstruct_runsWhenResolvedByType
+7.1.4   dependsOnInProgress global (not ThreadLocal) → false positive under concurrency    bug4_dependsOn_parallelResolve_noFalsePositive
+```
+
 7.2. WarmupProcessor (4 bugs)
-#	Bug	Test P0
-7.2.1	Discrepancia processor vs container en @Value fields → inyección en field equivocado	bug5_valueAndInjectFields_injectedInCorrectTargets
-7.2.2	@Inject field + method → índices desalineados → inyección en método equivocado	bug6_injectFieldAndMethod_bothInjectedCorrectly
-7.2.3	findInjectableConstructor devuelve null silenciosamente → error raro en runtime	bug7_noConstructor_compileError
-7.2.4	Colisión de GeneratedFactoryRegistrar entre módulos → FilerException	bug8_register_findsBean
+```text
+#       Bug     P0 test
+7.2.1   Processor vs container discrepancy on @Value fields → injection into the wrong field    bug5_valueAndInjectFields_injectedInCorrectTargets
+7.2.2   @Inject field + method → misaligned indices → injection into the wrong method  bug6_injectFieldAndMethod_bothInjectedCorrectly
+7.2.3   findInjectableConstructor silently returns null → weird runtime error bug7_noConstructor_compileError
+7.2.4   GeneratedFactoryRegistrar collision between modules → FilerException    bug8_register_findsBean
+```
+
 7.3. FxLoader (3 bugs)
-#	Bug	Test P0
-7.3.1	loaded.get() sin timeout → deadlock potencial	testLoadView_fromNonFxThread_timesOutInsteadOfHanging
-7.3.2	reloadController pasa clave como path → reload incorrecto	testReloadController_preservesBundleAndClass
-7.3.3	NPE en watcher al stopFileWatching	testStopFileWatching_doesNotThrowNpe
+```text
+#       Bug     P0 test
+7.3.1   loaded.get() without timeout → potential deadlock   testLoadView_fromNonFxThread_timesOutInsteadOfHanging
+7.3.2   reloadController passes the key as a path → incorrect reload       testReloadController_preservesBundleAndClass
+7.3.3   NPE in the watcher on stopFileWatching      testStopFileWatching_doesNotThrowNpe
+```
+
 7.4. WarmupApplication (1 bug)
-#	Bug	Test P0
-7.4.1	registerBeans post-build() (orden incorrecto)	testConfigureCalledBeforeBuild
-8. Decisiones de diseño ya tomadas (no las cuestiones)
-8.1. Warmup.Builder NO tiene jitCompiler() público
+```text
+#       Bug     P0 test
+7.4.1   registerBeans after build() (wrong order)   testConfigureCalledBeforeBuild
+```
 
-    Decisión: el override de JITCompiler es package-private, no público.
+8. Design decisions already made (do not question them)
+8.1. Warmup.Builder does NOT have a public jitCompiler()
 
-    Razón: el 99% de usuarios no necesita cambiarlo. La auto-detección (GraalVM → NoOp) cubre el caso.
+    Decision: the JITCompiler override is package-private, not public.
 
-    Excepción: si algún día alguien lo pide, añadir SPI (JitCompilerProvider).
+    Reason: 99% of users do not need to change it. Auto-detection (GraalVM → NoOp) covers the case.
 
-8.2. Warmup.register(String, Class, Supplier, Scope) es legacy
+    Exception: if someone ever asks for it, add an SPI (JitCompilerProvider).
 
-    Decisión: mantener por compatibilidad, pero no promocionar en docs.
+8.2. Warmup.register(String, Class, Supplier, Scope) is legacy
 
-    Razón: la API moderna es @Singleton/@Inject + annotation processor.
+    Decision: keep it for compatibility, but do not promote it in docs.
 
-    Futuro: mover a @Internal en 0.2.0.
+    Reason: the modern API is @Singleton/@Inject + annotation processor.
 
-8.3. warmup-core NO depende de warmup-javafx
+    Future: move to @Internal in 0.2.0.
 
-    Decisión: la integración se hace por nombre cualificado (@FxController se detecta por string).
+8.3. warmup-core does NOT depend on warmup-javafx
 
-    Razón: warmup-core debe ser usable en backend/CLI sin JavaFX en classpath.
+    Decision: integration is done by fully qualified name (@FxController is detected as a string).
 
-8.4. ASM embebido en warmup-core (temporal)
+    Reason: warmup-core must be usable in backend/CLI without JavaFX on the classpath.
 
-    Decisión actual: AsmJITCompiler + ASM dependency en warmup-core.
+8.4. ASM embedded in warmup-core (temporary)
 
-    Decisión futura (0.3.0): separar warmup-asm para GraalVM nativo.
+    Current decision: AsmJITCompiler + ASM dependency in warmup-core.
 
-    Razón: GraalVM native-image analiza ASM en build-time aunque uses NoOp en runtime.
+    Future decision (0.3.0): split out warmup-asm for GraalVM native.
 
-    Acción: no añadir nuevas dependencias de ASM a warmup-core hasta la separación.
+    Reason: GraalVM native-image analyzes ASM at build time even if you use NoOp at runtime.
 
-8.5. Veld y Warmup NO se fusionan
+    Action: do not add new ASM dependencies to warmup-core until the split.
 
-    Decisión: Veld = DI estático (backend/CLI), Warmup = DI dinámico (JavaFX).
+8.5. Veld and Warmup are NOT merged
 
-    Razón: filosofías incompatibles (static block vs Container dinámico).
+    Decision: Veld = static DI (backend/CLI), Warmup = dynamic DI (JavaFX).
 
-    Acción: portar piezas de Veld (ver §9), no la filosofía.
+    Reason: incompatible philosophies (static block vs dynamic Container).
 
-8.6. @Lookup, @Eager, @ConditionalOn*, profiles compile-time → 0.2.0
+    Action: port pieces of Veld (see §9), not the philosophy.
 
-    Decisión: no portar features avanzadas de Veld hasta que el core esté estable.
+8.6. @Lookup, @Eager, @ConditionalOn*, compile-time profiles → 0.2.0
 
-    Razón: primero sólidez (bugs P0 + tests), luego features.
+    Decision: do not port advanced Veld features until the core is stable.
 
-    Acción: si un agente ve una issue pidiendo esto, etiquetar como 0.2.0 y no implementar.
+    Reason: solidity first (P0 bugs + tests), then features.
 
-9. Features P0/P1/P2 (qué se puede tocar y qué no)
-9.1. P0 (semana 1-2) — sí, ahora
-Feature	Módulo	Origen
-Fix 4 bugs Container	core	Warmup
-Fix 4 bugs WarmupProcessor	processor	Warmup
-Fix 3 bugs FxLoader	javafx	Warmup
-Fix 1 bug WarmupApplication	javafx	Warmup
-DependencyGraph (cycle detection)	processor	Veld
-requireDependency (fail-fast)	core	Veld
-InjectionPoint + refactor BeanDefinition	core+processor	Veld
-Accessor classes (private injection)	processor	Veld
-Chunked initialization	processor	Veld
-AutoCloseable detection	core	Veld
-9.2. P1 (semana 3-4) — sí, después de P0
-Feature	Módulo	Origen
-25 tests de integración	tests	Warmup
-Refactor Container (extraer ValueResolver, etc.)	core	Warmup
-Refactor WarmupProcessor (extraer BeanDiscovery, etc.)	processor	Warmup
-Refactor FxLoader (extraer FxHotReload, etc.)	javafx	Warmup
-Congelar API pública	core+javafx	Warmup
-README que vende	docs	Warmup
-Ejemplo javafx-taskapp	examples	Warmup
-GraalVM nativo funcional	core	Warmup
-warmup-javafx-test	new module	Warmup
-9.3. P2 (0.2.0+) — no, todavía no
-Feature	Módulo	Origen
-@Lookup	core	Veld
-@Eager	core	Veld
-@ConditionalOn*	core+processor	Veld
-Profiles compile-time (Warmup<Profile>)	processor	Veld
-BeanState tracking	core	Veld
-SPI de extensiones	new module	Veld
-warmup-javafx-devtools	new module	Warmup
-Hot-reload de beans (recarga de clases)	javafx	Warmup
+    Action: if an agent sees an issue asking for this, label it 0.2.0 and do not implement it.
 
-Regla: si un agente ve una issue de P2, etiquetar como 0.2.0 y no implementar.
-10. Anti-patrones prohibidos
-10.1. No mezclar Veld y Warmup
+9. P0/P1/P2 features (what may be touched and what may not)
+9.1. P0 (weeks 1-2) — yes, now
+```text
+Feature Module  Origin
+Fix 4 Container bugs    core    Warmup
+Fix 4 WarmupProcessor bugs      processor       Warmup
+Fix 3 FxLoader bugs     javafx  Warmup
+Fix 1 WarmupApplication bug     javafx  Warmup
+DependencyGraph (cycle detection)       processor       Veld
+requireDependency (fail-fast)   core    Veld
+InjectionPoint + BeanDefinition refactor        core+processor  Veld
+Accessor classes (private injection)    processor       Veld
+Chunked initialization  processor       Veld
+AutoCloseable detection core    Veld
+```
 
-    ❌ Copiar VeldSourceGenerator tal cual a Warmup (usa JavaPoet; Warmup usa ASM).
+9.2. P1 (weeks 3-4) — yes, after P0
+```text
+Feature Module  Origin
+25 integration tests tests   Warmup
+Refactor Container (extract ValueResolver, etc.)        core    Warmup
+Refactor WarmupProcessor (extract BeanDiscovery, etc.)  processor       Warmup
+Refactor FxLoader (extract FxHotReload, etc.)   javafx  Warmup
+Freeze public API    core+javafx     Warmup
+README that sells        docs    Warmup
+javafx-taskapp example  examples        Warmup
+Working GraalVM native        core    Warmup
+warmup-javafx-test      new module      Warmup
+```
 
-    ❌ Copiar VeldNode tal cual (Warmup usa BeanDefinition + InjectionPoint).
+9.3. P2 (0.2.0+) — no, not yet
+```text
+Feature Module  Origin
+@Lookup core    Veld
+@Eager  core    Veld
+@ConditionalOn* core+processor  Veld
+Compile-time profiles (Warmup<Profile>) processor       Veld
+BeanState tracking      core    Veld
+Extension SPI      new module      Veld
+warmup-javafx-devtools  new module      Warmup
+Bean hot reload (class reloading) javafx  Warmup
+```
 
-    ❌ Añadir static { } block como DI en Warmup (Warmup es dinámico).
+Rule: if an agent sees a P2 issue, label it 0.2.0 and do not implement it.
+10. Forbidden anti-patterns
+10.1. Do not mix Veld and Warmup
 
-    ✅ Portar piezas (DependencyGraph, InjectionPoint, accessor classes, chunking).
+    ❌ Copy VeldSourceGenerator as-is into Warmup (it uses JavaPoet; Warmup uses ASM).
 
-10.2. No romper la API pública
+    ❌ Copy VeldNode as-is (Warmup uses BeanDefinition + InjectionPoint).
 
-    ❌ Cambiar CompiledFactory.create(Object...) (es @FunctionalInterface).
+    ❌ Add a static { } block as DI in Warmup (Warmup is dynamic).
 
-    ❌ Cambiar Warmup.builder().build() (es la API principal).
+    ✅ Port pieces (DependencyGraph, InjectionPoint, accessor classes, chunking).
 
-    ❌ Quitar constructores de BeanDefinition (añadir nuevos, no quitar).
+10.2. Do not break the public API
 
-    ✅ Añadir campos/métodos nuevos con default o sobrecargas.
+    ❌ Change CompiledFactory.create(Object...) (it is a @FunctionalInterface).
 
-10.3. No añadir features antes de arreglar bugs
+    ❌ Change Warmup.builder().build() (it is the main API).
 
-    ❌ Implementar @Lookup antes de arreglar bug 7.1.1.
+    ❌ Remove BeanDefinition constructors (add new ones, do not remove).
 
-    ❌ Implementar @ConditionalOn* antes de tener tests P0.
+    ✅ Add new fields/methods with defaults or overloads.
 
-    ✅ Bugs P0 > tests > refactor > features P1 > features P2.
+10.3. Do not add features before fixing bugs
 
-10.4. No refactorizar sin tests
+    ❌ Implement @Lookup before fixing bug 7.1.1.
 
-    ❌ Refactorizar Container antes de escribir ContainerP0BugsTest.
+    ❌ Implement @ConditionalOn* before having P0 tests.
 
-    ❌ Refactorizar WarmupProcessor antes de tener tests de integración.
+    ✅ P0 bugs > tests > refactor > P1 features > P2 features.
 
-    ✅ Tests primero (rojo), fix después (verde), refactor al final (refactor).
+10.4. Do not refactor without tests
 
-10.5. No publicar sin README que venda
+    ❌ Refactor Container before writing ContainerP0BugsTest.
 
-    ❌ 1.0.0 con README "DI Framework" (genérico).
+    ❌ Refactor WarmupProcessor before having integration tests.
 
-    ✅ 1.0.0 con README "El DI compile-time para JavaFX" (posicionamiento claro).
+    ✅ Tests first (red), fix next (green), refactor last (refactor).
 
-10.6. No usar reflection en producción
+10.5. Do not publish without a README that sells
 
-    ❌ Field.setAccessible(true) en hot path (solo en accessor classes generadas).
+    ❌ 1.0.0 with a generic "DI Framework" README.
 
-    ❌ Class.forName en hot path (solo en startup).
+    ✅ 1.0.0 with a "Compile-time DI for JavaFX" README (clear positioning).
 
-    ✅ CompiledFactory generada con ASM para path A.
+10.6. Do not use reflection in production
 
-    ✅ Accessor classes para private injection (no reflection).
+    ❌ Field.setAccessible(true) on the hot path (only in generated accessor classes).
 
-10.7. No ignorar el classpath aislado del processor
+    ❌ Class.forName on the hot path (only at startup).
 
-    ❌ Cargar Container, Warmup, BeanDefinition desde warmup-processor (rompe -processorpath).
+    ✅ CompiledFactory generated with ASM for path A.
 
-    ✅ Usar strings/marcadores ($$warmup:collection:...).
+    ✅ Accessor classes for private injection (no reflection).
 
-    ✅ Detectar @FxController por nombre cualificado (no por import).
+10.7. Do not ignore the processor's isolated classpath
 
-10.8. No añadir dependencias externas innecesarias
+    ❌ Load Container, Warmup, BeanDefinition from warmup-processor (breaks -processorpath).
 
-    ❌ Añadir Guava, Apache Commons, SLF4J, etc. a warmup-core.
+    ✅ Use strings/markers ($$warmup:collection:...).
 
-    ❌ Añadir Spring, Micronaut, Quarkus como dependencias (solo en warmup-benchmarks).
+    ✅ Detect @FxController by fully qualified name (not by import).
 
-    ✅ ASM (necesario), JavaFX (solo en warmup-javafx), JMH (solo en warmup-benchmarks).
+10.8. Do not add unnecessary external dependencies
 
-10.9. No usar System.out / printStackTrace
+    ❌ Add Guava, Apache Commons, SLF4J, etc. to warmup-core.
+
+    ❌ Add Spring, Micronaut, Quarkus as dependencies (only in warmup-benchmarks).
+
+    ✅ ASM (necessary), JavaFX (only in warmup-javafx), JMH (only in warmup-benchmarks).
+
+10.9. Do not use System.out / printStackTrace
 
     ❌ System.out.println("debug").
 
@@ -556,211 +578,211 @@ Regla: si un agente ve una issue de P2, etiquetar como 0.2.0 y no implementar.
 
     ✅ System.Logger (LOG.log(Level.ERROR, "msg", e)).
 
-10.10. No crear God Classes
+10.10. Do not create God Classes
 
-    ❌ Container con >1500 líneas (ya está en ~1700).
+    ❌ Container with >1500 lines (it is already at ~1700).
 
-    ❌ WarmupProcessor con >1000 líneas (ya está en ~1200).
+    ❌ WarmupProcessor with >1000 lines (it is already at ~1200).
 
-    ✅ Extraer clases especializadas (ValueResolver, BeanDiscovery, FxHotReload).
+    ✅ Extract specialized classes (ValueResolver, BeanDiscovery, FxHotReload).
 
-11. Tests: qué escribir y qué NO
-11.1. Tests P0 (obligatorios antes de tocar Container/Processor)
+11. Tests: what to write and what NOT to write
+11.1. P0 tests (mandatory before touching Container/Processor)
 
-    Ubicación: warmup-core/src/test/java/io/github/yasmramos/warmup/core/integration/p0/.
+    Location: warmup-core/src/test/java/io/github/yasmramos/warmup/core/integration/p0/.
 
-    Naming: bug<N>_<descripcion>_<resultadoEsperado>.
+    Naming: bug<N>_<description>_<expectedResult>.
 
-    Regla: cada test debe fallar antes del fix y pasar después.
+    Rule: each test must fail before the fix and pass after it.
 
-    Cobertura: los 12 bugs P0 (ver §7).
+    Coverage: the 12 P0 bugs (see §7).
 
-11.2. Tests de integración (obligatorios antes de 1.0.0)
+11.2. Integration tests (mandatory before 1.0.0)
 
-    Ubicación: warmup-core/src/test/java/io/github/yasmramos/warmup/core/integration/.
+    Location: warmup-core/src/test/java/io/github/yasmramos/warmup/core/integration/.
 
-    Cobertura: tests de integración en `integration/` (ver §14).
+    Coverage: integration tests in `integration/` (see §14).
 
-    Anotaciones: usar @Singleton, @Inject, @Value, @Lazy, @Named, @Primary, @Order, @DependsOn, @Profile, @Conditional, @EventListener.
+    Annotations: use @Singleton, @Inject, @Value, @Lazy, @Named, @Primary, @Order, @DependsOn, @Profile, @Conditional, @EventListener.
 
-    JavaFX: FxLoaderTest + WarmupApplicationTest en warmup-javafx/src/test/....
+    JavaFX: FxLoaderTest + WarmupApplicationTest in warmup-javafx/src/test/....
 
-11.3. Tests unitarios (opcionales, pero recomendados)
+11.3. Unit tests (optional, but recommended)
 
-    Ubicación: warmup-core/src/test/java/io/github/yasmramos/warmup/core/unit/.
+    Location: warmup-core/src/test/java/io/github/yasmramos/warmup/core/unit/.
 
-    Cobertura: DependencyGraph, InjectionPoint, BeanDefinition, ContainerConfig, PropertyResolver.
+    Coverage: DependencyGraph, InjectionPoint, BeanDefinition, ContainerConfig, PropertyResolver.
 
-    Regla: rápido (<1s por test), sin JavaFX, sin IO.
+    Rule: fast (<1s per test), no JavaFX, no IO.
 
-11.4. Tests que NO escribir
+11.4. Tests NOT to write
 
-    ❌ Tests que dependen de orden de hash (HashMap.keySet()).
+    ❌ Tests that depend on hash order (HashMap.keySet()).
 
-    ❌ Tests que dependen de tiempo (Thread.sleep).
+    ❌ Tests that depend on time (Thread.sleep).
 
-    ❌ Tests que dependen de entorno (red, filesystem global).
+    ❌ Tests that depend on the environment (network, global filesystem).
 
-    ❌ Tests que no fallan si el bug se reintroduce.
+    ❌ Tests that do not fail if the bug is reintroduced.
 
-    ❌ Tests con @Disabled (si no se van a arreglar, borrar).
+    ❌ Tests with @Disabled (if they will not be fixed, delete them).
 
-11.5. Reglas de estilo para tests
+11.5. Test style rules
 
-    Naming: methodName_condition_expectedResult (ej: register_afterFailedResolve_findsBean).
+    Naming: methodName_condition_expectedResult (e.g., register_afterFailedResolve_findsBean).
 
-    Arrange-Act-Assert: separar con líneas en blanco + comentarios opcionales.
+    Arrange-Act-Assert: separate with blank lines + optional comments.
 
-    @DisplayName: opcional, en inglés, descriptivo.
+    @DisplayName: optional, in English, descriptive.
 
     @BeforeEach: Warmup.builder().registerShutdownHook(false).build().
 
     @AfterEach: warmup.shutdown().
 
-    AssertJ: preferido (assertThat(x).isEqualTo(y)), pero JUnit assertEquals aceptable.
+    AssertJ: preferred (assertThat(x).isEqualTo(y)), but JUnit assertEquals is acceptable.
 
-12. Comandos útiles
+12. Useful commands
 12.1. Build
-bash
-
-mvn clean install                      # build completo con tests
-mvn clean install -DskipTests          # build sin tests
-mvn clean install -Pstrict             # build con warnings como errores
-mvn -pl warmup-core test               # test de un módulo
-mvn -pl warmup-core -am test           # test con dependencias
+```bash
+mvn clean install                      # full build with tests
+mvn clean install -DskipTests          # build without tests
+mvn clean install -Pstrict             # build with warnings as errors
+mvn -pl warmup-core test               # test a single module
+mvn -pl warmup-core -am test           # test with dependencies
+```
 
 12.2. Tests
-bash
-
-mvn test                                                    # todos los tests
-mvn -pl warmup-core test -Dtest=ContainerP0BugsTest         # un test específico
-mvn -pl warmup-core test -Dtest='ContainerP0BugsTest#bug1_*' # un método
+```bash
+mvn test                                                    # all tests
+mvn -pl warmup-core test -Dtest=ContainerP0BugsTest         # a specific test
+mvn -pl warmup-core test -Dtest='ContainerP0BugsTest#bug1_*' # a single method
 mvn -pl warmup-javafx test -Dtest=FxLoaderTest              # JavaFX tests
+```
 
 12.3. Benchmarks
-bash
-
+```bash
 cd warmup-benchmarks
 mvn clean package
 java -jar target/benchmarks.jar
 java -jar target/benchmarks.jar '.*ResolutionBenchmark.*'
+```
 
 12.4. Processor debug
-bash
-
-mvn -pl warmup-processor compile -X                              # verbose, ver rounds del processor
+```bash
+mvn -pl warmup-processor compile -X                              # verbose, see processor rounds
 mvn -pl warmup-processor compile -Dmaven.compiler.debug=true     # debug info
+```
 
-12.5. Native-image (cuando esté listo)
-bash
-
+12.5. Native-image (when ready)
+```bash
 native-image -cp target/warmup-core-1.0.0-SNAPSHOT.jar \
              -H:Name=myapp \
              -H:+ReportExceptionStackTraces \
              --no-fallback
+```
 
 12.6. Git
-bash
-
+```bash
 git checkout develop
 git pull origin develop
 git checkout -b feature/container-fix-classvalue-invalidation
-# ... cambios ...
+# ... changes ...
 git add .
 git commit -m "fix(core): invalidate ClassValue when register() is called post-startup"
 git push origin feature/container-fix-classvalue-invalidation
-# ... PR a develop ...
+# ... PR to develop ...
+```
 
-13. Referencias
-13.1. Proyectos del mismo autor
+13. References
+13.1. Projects by the same author
 
-    Veld (yasmramos/veld): DI estático, JavaPoet, source generation. Fuente de piezas para Warmup.
+    Veld (yasmramos/veld): static DI, JavaPoet, source generation. Source of pieces for Warmup.
 
-        DependencyGraph (cycle detection) — portar.
+        DependencyGraph (cycle detection) — port.
 
-        InjectionPoint + Dependency (modelo rico) — portar.
+        InjectionPoint + Dependency (rich model) — port.
 
-        VeldSourceGenerator.generateAccessorClass() — portar.
+        VeldSourceGenerator.generateAccessorClass() — port.
 
-        VeldSourceGenerator (chunked init) — adaptar.
+        VeldSourceGenerator (chunked init) — adapt.
 
         ConditionAnalyzer + BeanExistenceGraph — 0.2.0.
 
         VeldNode + BeanState — 0.2.0.
 
-13.2. Proyectos de referencia (inspiración, no copiar)
+13.2. Reference projects (inspiration, do not copy)
 
-    Avaje Inject (avaje/avaje-inject): DI compile-time, source generation. Competidor directo.
+    Avaje Inject (avaje/avaje-inject): compile-time DI, source generation. Direct competitor.
 
-    Micronaut (micronaut-projects/micronaut-core): DI compile-time, AST, GraalVM. Referencia de calidad.
+    Micronaut (micronaut-projects/micronaut-core): compile-time DI, AST, GraalVM. Quality reference.
 
-    Dagger (google/dagger): DI compile-time, JavaPoet. Referencia de API.
+    Dagger (google/dagger): compile-time DI, JavaPoet. API reference.
 
-    Spring Boot (spring-projects/spring-boot): DI runtime, DevTools. Referencia de producto.
+    Spring Boot (spring-projects/spring-boot): runtime DI, DevTools. Product reference.
 
-    Quarkus (quarkusio/quarkus): DI compile-time, GraalVM, DevMode. Referencia de hot-reload.
+    Quarkus (quarkusio/quarkus): compile-time DI, GraalVM, DevMode. Hot-reload reference.
 
-13.3. Documentación interna
+13.3. Internal documentation
 
-    README.md — posicionamiento, quick start, features.
+    README.md — positioning, quick start, features.
 
-    ROADMAP.md — plan a 6 meses (pendiente).
+    ROADMAP.md — 6-month plan (pending).
 
-    CHANGELOG.md — cambios por versión (pendiente).
+    CHANGELOG.md — changes per version (pending).
 
-    CONTRIBUTING.md — cómo contribuir (pendiente).
+    CONTRIBUTING.md — how to contribute (pending).
 
-    docs/ — documentación detallada (pendiente).
+    docs/ — detailed documentation (pending).
 
-    DECISIONS.md — decisiones de diseño (pendiente).
+    DECISIONS.md — design decisions (pending).
 
-14. Estado actual y próximos pasos
+14. Current status and next steps
 
-    Estado: Warmup está en 1.0.0-SNAPSHOT sobre `develop`.
+    Status: Warmup is at 1.0.0-SNAPSHOT on `develop`.
 
-    Completado:
-    - Fase 1: 12 bugs P0 con tests de regresión en `integration/p0/`.
-    - Fase 2: DependencyGraph, requireDependency, InjectionPoint, accessor classes, chunked init y AutoCloseable.
-    - Build/CI: JDK 21 (release 21) y bytecode generado V17.
+    Completed:
+    - Phase 1: 12 P0 bugs with regression tests in `integration/p0/`.
+    - Phase 2: DependencyGraph, requireDependency, InjectionPoint, accessor classes, chunked init and AutoCloseable.
+    - Build/CI: JDK 21 (release 21) and V17 generated bytecode.
 
-    Próximos pasos:
-    - Reconciliar README y docs con el posicionamiento JavaFX-first.
-    - Refactorizar Container, WarmupProcessor y FxLoader (god classes) con tests.
-    - GraalVM native-image funcional y ejemplo javafx-taskapp.
-    - Congelar API pública y preparar 1.0.0.
+    Next steps:
+    - Reconcile README and docs with the JavaFX-first positioning.
+    - Refactor Container, WarmupProcessor and FxLoader (god classes) with tests.
+    - Working GraalVM native-image and javafx-taskapp example.
+    - Freeze the public API and prepare 1.0.0.
 
-15. Qué hacer si algo no está aquí
+15. What to do if something is not here
 
-    Si es un bug nuevo:
+    If it is a new bug:
 
-        Etiquetar como P0 si es crítico (rompe funcionalidad), P1 si es importante, P2 si es cosmético.
+        Label it P0 if critical (breaks functionality), P1 if important, P2 if cosmetic.
 
-        Añadirlo a §7 (con test asociado) y arreglarlo.
+        Add it to §7 (with an associated test) and fix it.
 
-    Si es una feature nueva:
+    If it is a new feature:
 
-        Consultar §9 (P0/P1/P2). Si no está, preguntar al humano antes de implementar.
+        Check §9 (P0/P1/P2). If it is not there, ask the human before implementing.
 
-        Si se aprueba, añadirla a §9 y a ROADMAP.md.
+        If approved, add it to §9 and ROADMAP.md.
 
-    Si es un cambio de API pública:
+    If it is a public API change:
 
-        Consultar §10.2. Si rompe compatibilidad, preguntar al humano.
+        Check §10.2. If it breaks compatibility, ask the human.
 
-        Si se aprueba, documentar en CHANGELOG.md con BREAKING CHANGE:.
+        If approved, document it in CHANGELOG.md with BREAKING CHANGE:.
 
-    Si es un cambio de módulo:
+    If it is a module change:
 
-        Consultar §4.2. Si rompe dependencias, preguntar al humano.
+        Check §4.2. If it breaks dependencies, ask the human.
 
-        Si se aprueba, actualizar §4.2 y los pom.xml.
+        If approved, update §4.2 and the pom.xml files.
 
-    Si es una decisión de diseño:
+    If it is a design decision:
 
-        Consultar §8. Si no está, preguntar al humano y añadir a DECISIONS.md + §8.
+        Check §8. If it is not there, ask the human and add it to DECISIONS.md + §8.
 
-    Si no sabes qué hacer:
+    If you do not know what to do:
 
-        Para y pregunta. Es mejor preguntar que romper.
+        Stop and ask. It is better to ask than to break.
 
-Última actualización: 2024-10-24 (actualizar cuando cambie el plan).
+Last updated: 2026-12-07 (update when the plan changes).
