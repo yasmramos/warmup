@@ -73,8 +73,26 @@ public final class WindowScopeHandler implements ScopeHandler {
      * Destroys the context of a window. Called when the window is hidden.
      */
     void close(Window window) {
+        if (window == null) {
+            return;
+        }
         ScopedBeanStore scope = scopes.remove(window);
         if (scope != null) {
+            deactivate(scope);
+            scope.close();
+        }
+    }
+
+    /**
+     * Removes a window context that was created but never populated, for
+     * example when a view load fails before resolving any window-scoped bean.
+     */
+    void removeIfEmpty(Window window) {
+        if (window == null) {
+            return;
+        }
+        ScopedBeanStore scope = scopes.get(window);
+        if (scope != null && scope.isEmpty() && scopes.remove(window, scope)) {
             deactivate(scope);
             scope.close();
         }
@@ -84,9 +102,15 @@ public final class WindowScopeHandler implements ScopeHandler {
      * Destroys every window context created by this handler.
      */
     void closeAll() {
+        Deque<ScopedBeanStore> stack = activeScopes.get();
+        if (stack != null) {
+            stack.clear();
+            activeScopes.remove();
+        }
         for (Window window : scopes.keySet()) {
             close(window);
         }
+        scopes.clear();
     }
 
     int scopeCount() {
