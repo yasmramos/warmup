@@ -71,6 +71,9 @@ public final class ViewScopeHandler implements ScopeHandler {
             return;
         }
         scopes.remove(scope);
+        if (currentScope() == scope) {
+            deactivate(scope);
+        }
         scope.close();
     }
 
@@ -78,6 +81,11 @@ public final class ViewScopeHandler implements ScopeHandler {
      * Destroys every view scope created by this handler.
      */
     void destroyAll() {
+        Deque<ScopedBeanStore> stack = activeScopes.get();
+        if (stack != null) {
+            stack.clear();
+            activeScopes.remove();
+        }
         for (ScopedBeanStore scope : scopes) {
             destroyScope(scope);
         }

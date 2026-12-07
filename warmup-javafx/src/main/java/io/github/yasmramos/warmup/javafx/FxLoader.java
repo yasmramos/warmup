@@ -1,6 +1,7 @@
 package io.github.yasmramos.warmup.javafx;
 
 import io.github.yasmramos.warmup.core.Warmup;
+import javafx.application.Platform;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -9,29 +10,46 @@ import javafx.stage.Window;
 
 import java.io.IOException;
 import java.net.URL;
-import java.nio.file.*;
+import java.nio.file.ClosedWatchServiceException;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardWatchEventKinds;
+import java.nio.file.WatchEvent;
+import java.nio.file.WatchKey;
+import java.nio.file.WatchService;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.Set;
-import java.util.concurrent.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
-import javafx.application.Platform;
 
 /**
- * JavaFX integration module for Warmup DI framework. Provides lazy loading of
- * controllers with dependency injection.
+ * JavaFX integration for Warmup: loads FXML views with container-created
+ * controllers, manages {@code @ViewScoped}/{@code @WindowScoped} beans and
+ * provides development-time hot reload for FXML and CSS.
  *
- * Features: - Lazy initialization of controllers - Hot-reload support in
- * development mode (FXML and CSS) - Automatic dependency injection via
- * container (no manual reflection) - Circular dependency resolution for UI
- * frameworks - Auto-loading FXML from @FxController annotation - File
- * watching for automatic hot-reload of FXML/CSS changes
+ * <p>All FXML loading is marshalled to the JavaFX Application Thread. Calls from
+ * other threads wait for the load to finish and fail with an {@link IOException}
+ * if the FX thread does not respond within the configured timeout.</p>
+ *
+ * @since 1.0.0
  */
-public class FxLoader {
+public class FxLoader implements AutoCloseable {
 
     private static final System.Logger LOG = System.getLogger(FxLoader.class.getName());
 
@@ -70,7 +88,7 @@ public class FxLoader {
 
     // Registered scenes for CSS hot-reload
     private final CopyOnWriteArrayList<Scene> registeredScenes;
-    private final Map<String, Long> lastReloadTime = new ConcurrentHashMap();
+    private final Map<String, Long> lastReloadTime = new ConcurrentHashMap<>();
     private static final long DEBOUNCE_MS = 200;
 
     // UI scopes (VIEW / WINDOW)
@@ -86,7 +104,6 @@ public class FxLoader {
         final ResourceBundle resourceBundle;
         final Class<?> controllerClass;
         final Window window;
-        Parent lastLoadedRoot;
         ScopedBeanStore viewScope;
 
         LoadedFxmlInfo(String fxmlPath, ResourceBundle resourceBundle, Class<?> controllerClass, Window window) {
@@ -116,7 +133,7 @@ public class FxLoader {
     }
 
     public FxLoader(Warmup warmup, boolean developmentMode) {
-        this.warmup = warmup;
+        this.warmup = Objects.requireNonNull(warmup, "warmup");
         this.controllerCache = new ConcurrentHashMap<>();
         this.developmentMode = developmentMode;
         this.loadedFxmlMap = new ConcurrentHashMap<>();
@@ -125,10 +142,8 @@ public class FxLoader {
 
         // Register the UI scope handlers so @ViewScoped/@WindowScoped beans can
         // be created while views are loaded.
-        if (warmup != null) {
-            warmup.registerScope(UiScopes.VIEW, viewScopeHandler);
-            warmup.registerScope(UiScopes.WINDOW, windowScopeHandler);
-        }
+        warmup.registerScope(UiScopes.VIEW, viewScopeHandler);
+        warmup.registerScope(UiScopes.WINDOW, windowScopeHandler);
     }
 
     /**
@@ -156,6 +171,9 @@ public class FxLoader {
      */
     public void setDevelopmentMode(boolean developmentMode) {
         this.developmentMode = developmentMode;
+        if (!developmentMode) {
+            stopFileWatching();
+        }
     }
 
     /**
@@ -196,8 +214,8 @@ public class FxLoader {
      * @param scene the JavaFX Scene to register
      */
     public void registerScene(Scene scene) {
-        if (scene != null && !registeredScenes.contains(scene)) {
-            registeredScenes.add(scene);
+        if (scene != null) {
+            registeredScenes.addIfAbsent(scene);
         }
     }
 
@@ -217,10 +235,14 @@ public class FxLoader {
      * @return resolved URL of the CSS file, or null if not found
      */
     public String loadCss(String cssPath) {
+        Objects.requireNonNull(cssPath, "cssPath");
+        if (cssPath.isEmpty()) {
+            return null;
+        }
         URL cssUrl = getClass().getResource(cssPath);
         if (cssUrl == null) {
             // Try as absolute path
-            cssUrl = Thread.currentThread().getContextClassLoader().getResource(cssPath);
+            cssUrl = contextResource(cssPath);
         }
 
         if (cssUrl != null) {
@@ -420,6 +442,7 @@ public class FxLoader {
     }
 
     private static FxController requireFxController(Class<?> controllerClass) {
+        Objects.requireNonNull(controllerClass, "controllerClass");
         FxController annotation = controllerClass.getAnnotation(FxController.class);
         if (annotation == null) {
             throw new IllegalArgumentException(
@@ -459,6 +482,10 @@ public class FxLoader {
      */
     private FxView<?> loadViewInternal(Class<?> controllerClass, String fxmlPath,
                                        ResourceBundle resourceBundle, Window window) throws IOException {
+        Objects.requireNonNull(fxmlPath, "fxmlPath");
+        if (fxmlPath.isEmpty()) {
+            throw new IllegalArgumentException("fxmlPath cannot be empty");
+        }
         FXMLLoader loader = new FXMLLoader();
 
         // Resolve FXML URL: try relative to controller class first, then as absolute resource
@@ -469,8 +496,12 @@ public class FxLoader {
         }
 
         if (fxmlUrl == null) {
-            // Try as absolute resource from classpath
+            // Try as absolute resource from the classpath
             fxmlUrl = getClass().getResource(fxmlPath);
+        }
+
+        if (fxmlUrl == null) {
+            fxmlUrl = contextResource(fxmlPath);
         }
 
         if (fxmlUrl == null) {
@@ -559,13 +590,26 @@ public class FxLoader {
             }
         } catch (IOException | RuntimeException | Error e) {
             viewScopeHandler.destroyScope(viewScope);
+            if (windowScope != null) {
+                windowScopeHandler.removeIfEmpty(window);
+            }
             throw e;
         } catch (Exception e) {
             viewScopeHandler.destroyScope(viewScope);
+            if (windowScope != null) {
+                windowScopeHandler.removeIfEmpty(window);
+            }
             throw new IOException("Failed to load FXML: " + fxmlPath, e);
         }
 
-        Parent root = loader.getRoot();
+        Object loadedRoot = loader.getRoot();
+        if (!(loadedRoot instanceof Parent root)) {
+            viewScopeHandler.destroyScope(viewScope);
+            if (windowScope != null) {
+                windowScopeHandler.removeIfEmpty(window);
+            }
+            throw new IOException("FXML root is not a javafx.scene.Parent: " + fxmlPath);
+        }
         Object controller = loader.getController();
 
         // Apply stylesheets declared on the controller, including path-based loads
@@ -580,28 +624,31 @@ public class FxLoader {
         // Track this loaded FXML for potential hot-reload
         String trackingKey = buildTrackingKey(controllerClass, fxmlPath);
         LoadedFxmlInfo info = new LoadedFxmlInfo(fxmlPath, resourceBundle, controllerClass, window);
-        info.lastLoadedRoot = root;
         info.viewScope = viewScope;
         loadedFxmlMap.put(trackingKey, info);
 
-        return new FxView<>(root, controller, fxmlPath, controllerClass, resourceBundle,
-                () -> viewScopeHandler.destroyScope(viewScope));
+        return new FxView<>(root, controller, fxmlPath, controllerClass, resourceBundle, () -> {
+            viewScopeHandler.destroyScope(viewScope);
+            // Remove only this view's entry: a reload may have replaced it with
+            // a newer LoadedFxmlInfo under the same tracking key.
+            loadedFxmlMap.remove(trackingKey, info);
+        });
     }
 
     /**
-     * Create controller with dependency injection. Uses prototype scope for
-     * controllers (new instance per request). Controllers annotated with
-     *
-     * @FxController are registered as beans by the annotation processor
-     * and resolved directly from the container with full dependency injection.
+     * Creates a controller with dependency injection. Controllers default to
+     * prototype scope (a new instance per request). Controllers annotated with
+     * {@link FxController} are registered as beans by the annotation processor
+     * and resolved from the container with full dependency injection.
      *
      * @param clazz controller class
      * @return injected controller instance
-     * @throws IllegalStateException if controller is not registered in the
+     * @throws IllegalStateException if the controller is not registered in the
      * container
      */
     @SuppressWarnings("unchecked")
     public <T> T createController(Class<T> clazz) {
+        Objects.requireNonNull(clazz, "clazz");
         if (developmentMode) {
             // Clear cache for hot-reload
             controllerCache.clear();
@@ -661,21 +708,28 @@ public class FxLoader {
      */
     @SuppressWarnings("unchecked")
     public <T> T getCachedController(Class<T> clazz) {
+        Objects.requireNonNull(clazz, "clazz");
         return (T) controllerCache.get(clazz.getName());
     }
 
     /**
-     * Hot-reload a previously loaded FXML file. This method: 1. Triggers
-     * container.reload() for the controller bean to recompile its factory 2.
-     * Re-loads the FXML to get a new Parent root with the new controller
-     * instance 3. Invokes the sceneRootReplacer callback if set
+     * Hot-reloads an FXML view. The controller bean is invalidated, the FXML is
+     * parsed again into a fresh root and controller, registered root replacers
+     * are notified, and the previous view scope is destroyed.
      *
-     * @param fxmlPath the path to the FXML file to reload
-     * @return the newly loaded Parent root, or null if the FXML was not
-     * previously loaded
+     * <p>If the FXML was not loaded through this loader yet, it is loaded and
+     * tracked like a normal {@link #loadView(String)} call.</p>
+     *
+     * <p>When at least one root replacer is registered, the previous view scope
+     * is destroyed on a later JavaFX pulse so replacers that install the new
+     * root with {@link Platform#runLater(Runnable)} can finish first.</p>
+     *
+     * @param fxmlPath the FXML path (or controller tracking key) to reload
+     * @return the newly loaded root
      * @throws IOException if FXML loading fails
      */
     public Parent reloadFxml(String fxmlPath) throws IOException {
+        Objects.requireNonNull(fxmlPath, "fxmlPath");
         LoadedFxmlInfo info = loadedFxmlMap.get(fxmlPath);
         if (info == null) {
             for (LoadedFxmlInfo candidate : loadedFxmlMap.values()) {
@@ -691,30 +745,53 @@ public class FxLoader {
 
         // Step 1: Trigger hot-reload in the container for the controller bean
         if (info.controllerClass != null) {
-            if (warmup != null) {
-                String beanName = computeBeanName(info.controllerClass);
-                if (beanName != null) {
-                    warmup.hotReload().reload(beanName);
-                }
+            String beanName = computeBeanName(info.controllerClass);
+            if (beanName != null && !reloadControllerBean(beanName)) {
+                LOG.log(System.Logger.Level.WARNING,
+                        "Controller bean '" + beanName + "' was not registered; "
+                        + "reloading the FXML without recompiling its factory");
             }
         }
 
         // Step 2: Clear controller cache to force new controller creation
         clearCache();
 
-        // Step 3: Re-load the FXML to get new Parent and controller. The old
-        // view scope is kept alive until the new root has been installed.
+        // Step 3: Re-load the FXML to get a new root and controller.
         ScopedBeanStore oldViewScope = info.viewScope;
         Parent newRoot = loadViewInternal(info.controllerClass, info.fxmlPath, info.resourceBundle, info.window).root();
-        info.lastLoadedRoot = newRoot;
 
         // Step 4: Notify every scene tracking this FXML
         notifyRootReplacers(info.fxmlPath, newRoot);
 
-        // Step 5: Destroy the beans of the previous view
-        viewScopeHandler.destroyScope(oldViewScope);
+        // Step 5: Destroy the beans of the previous view after replacers have
+        // had a chance to install the new root.
+        destroyViewScopeAfterReplacers(oldViewScope, info.fxmlPath);
 
         return newRoot;
+    }
+
+    private boolean hasRootReplacers(String fxmlPath) {
+        if (sceneRootReplacer != null) {
+            return true;
+        }
+        List<Consumer<Parent>> replacers = rootReplacers.get(fxmlPath);
+        return replacers != null && !replacers.isEmpty();
+    }
+
+    private void destroyViewScopeAfterReplacers(ScopedBeanStore oldViewScope, String fxmlPath) {
+        if (oldViewScope == null) {
+            return;
+        }
+        if (!hasRootReplacers(fxmlPath)) {
+            viewScopeHandler.destroyScope(oldViewScope);
+            return;
+        }
+        try {
+            Platform.runLater(() -> viewScopeHandler.destroyScope(oldViewScope));
+        } catch (IllegalStateException e) {
+            // The FX toolkit is shutting down; destroy now instead of leaking.
+            viewScopeHandler.destroyScope(oldViewScope);
+        }
     }
 
     /**
@@ -739,25 +816,34 @@ public class FxLoader {
      * @param replacer the callback to remove
      */
     public void unregisterRootReplacer(String fxmlPath, Consumer<Parent> replacer) {
-        List<Consumer<Parent>> replacers = rootReplacers.get(fxmlPath);
-        if (replacers != null) {
-            replacers.remove(replacer);
-            if (replacers.isEmpty()) {
-                rootReplacers.remove(fxmlPath);
-            }
+        if (fxmlPath == null || replacer == null) {
+            return;
         }
+        rootReplacers.computeIfPresent(fxmlPath, (key, replacers) -> {
+            replacers.remove(replacer);
+            return replacers.isEmpty() ? null : replacers;
+        });
     }
 
     private void notifyRootReplacers(String fxmlPath, Parent newRoot) {
         Consumer<Parent> global = sceneRootReplacer;
         if (global != null) {
-            global.accept(newRoot);
+            invokeRootReplacer(global, newRoot, "global");
         }
         List<Consumer<Parent>> replacers = rootReplacers.get(fxmlPath);
         if (replacers != null) {
             for (Consumer<Parent> replacer : replacers) {
-                replacer.accept(newRoot);
+                invokeRootReplacer(replacer, newRoot, fxmlPath);
             }
+        }
+    }
+
+    private static void invokeRootReplacer(Consumer<Parent> replacer, Parent newRoot, String source) {
+        try {
+            replacer.accept(newRoot);
+        } catch (RuntimeException e) {
+            LOG.log(System.Logger.Level.WARNING,
+                    "Root replacer failed for " + source + "; continuing with the remaining replacers", e);
         }
     }
 
@@ -782,15 +868,15 @@ public class FxLoader {
     /**
      * Hot-reload a controller by reloading its associated FXML.
      *
-     * @param controllerClass the controller class annotated with
-     * @FxController
-     * @return the newly loaded Parent root, or null if the controller's FXML
-     * was not previously loaded
+     * @param controllerClass the controller class annotated with {@link FxController}
+     * @return the newly loaded root; if the controller's FXML was not loaded
+     * through this loader yet, it is loaded and tracked now
      * @throws IOException if FXML loading fails
-     * @throws IllegalArgumentException if controller is not annotated with
-     * @FxController
+     * @throws IllegalArgumentException if the controller is not annotated with
+     * {@link FxController} or declares an empty {@code fxml()}
      */
     public <T> Parent reloadController(Class<T> controllerClass) throws IOException {
+        Objects.requireNonNull(controllerClass, "controllerClass");
         FxController annotation = controllerClass.getAnnotation(FxController.class);
         if (annotation == null) {
             throw new IllegalArgumentException(
@@ -807,9 +893,13 @@ public class FxLoader {
             );
         }
 
-        // Build the key used to track this FXML
+        // Build the key used to track this FXML. If the controller was never
+        // loaded, load it now instead of treating the tracking key as a path.
         String trackingKey = buildTrackingKey(controllerClass, fxmlPath);
-        return reloadFxml(trackingKey);
+        if (loadedFxmlMap.containsKey(trackingKey)) {
+            return reloadFxml(trackingKey);
+        }
+        return loadView(controllerClass).root();
     }
 
     /**
@@ -872,17 +962,40 @@ public class FxLoader {
      * @param window the window to close
      */
     public void closeWindow(Window window) {
+        if (window == null) {
+            return;
+        }
         windowScopeHandler.close(window);
     }
 
     /**
-     * Destroys every view scope and window scope created by this loader. Call
-     * it when the application stops, before shutting down the container.
+     * Destroys every view scope and window scope created by this loader, stops
+     * file watching and clears all caches and callbacks. Call it when the
+     * application stops, before shutting down the container.
+     *
+     * <p>This method is idempotent.</p>
      */
     public void closeAll() {
+        stopFileWatching();
         viewScopeHandler.destroyAll();
         windowScopeHandler.closeAll();
         loadedFxmlMap.clear();
+        loadedCssMap.clear();
+        controllerCache.clear();
+        rootReplacers.clear();
+        registeredScenes.clear();
+        lastReloadTime.clear();
+        sceneRootReplacer = null;
+        stylesheetReplacer = null;
+    }
+
+    /**
+     * Alias for {@link #closeAll()}, so an {@code FxLoader} can be used with
+     * try-with-resources.
+     */
+    @Override
+    public void close() {
+        closeAll();
     }
 
     /**
@@ -895,14 +1008,15 @@ public class FxLoader {
      * @throws Exception if CSS reload fails
      */
     public void reloadCss(String cssPath) throws Exception {
+        Objects.requireNonNull(cssPath, "cssPath");
         LoadedCssInfo info = loadedCssMap.get(cssPath);
         if (info == null) {
             // CSS not tracked, try to load it fresh
             String resolvedUrl = loadCss(cssPath);
-            if (resolvedUrl != null && stylesheetReplacer != null) {
+            if (resolvedUrl != null) {
                 List<String> urls = new ArrayList<>();
                 urls.add(resolvedUrl);
-                stylesheetReplacer.accept(urls);
+                invokeStylesheetReplacer(urls);
             }
             return;
         }
@@ -910,7 +1024,7 @@ public class FxLoader {
         // Re-resolve the CSS URL to pick up changes
         URL cssUrl = getClass().getResource(info.cssPath);
         if (cssUrl == null) {
-            cssUrl = Thread.currentThread().getContextClassLoader().getResource(info.cssPath);
+            cssUrl = contextResource(info.cssPath);
         }
 
         if (cssUrl != null) {
@@ -934,13 +1048,23 @@ public class FxLoader {
             loadedCssMap.put(cssPath, new LoadedCssInfo(info.cssPath, newResolvedUrl));
 
             // Invoke stylesheet replacer callback if set
-            if (stylesheetReplacer != null) {
-                List<String> allUrls = new ArrayList<>();
-                for (LoadedCssInfo cssInfo : loadedCssMap.values()) {
-                    allUrls.add(cssInfo.resolvedUrl);
-                }
-                stylesheetReplacer.accept(allUrls);
+            List<String> allUrls = new ArrayList<>();
+            for (LoadedCssInfo cssInfo : loadedCssMap.values()) {
+                allUrls.add(cssInfo.resolvedUrl);
             }
+            invokeStylesheetReplacer(allUrls);
+        }
+    }
+
+    private void invokeStylesheetReplacer(List<String> urls) {
+        Consumer<List<String>> replacer = stylesheetReplacer;
+        if (replacer == null) {
+            return;
+        }
+        try {
+            replacer.accept(urls);
+        } catch (RuntimeException e) {
+            LOG.log(System.Logger.Level.WARNING, "Stylesheet replacer failed", e);
         }
     }
 
@@ -956,27 +1080,51 @@ public class FxLoader {
         if (!developmentMode || watching) {
             return;
         }
+        Objects.requireNonNull(directoriesToWatch, "directoriesToWatch");
 
-        watchService = FileSystems.getDefault().newWatchService();
-        watchExecutor = Executors.newSingleThreadExecutor(r -> {
+        WatchService service = FileSystems.getDefault().newWatchService();
+        ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "FxLoader-WatchService");
             t.setDaemon(true);
             return t;
         });
 
-        // Register each directory for modification events
-        for (String dirPath : directoriesToWatch) {
-            Path dir = Paths.get(dirPath);
-            if (Files.isDirectory(dir)) {
-                dir.register(watchService, StandardWatchEventKinds.ENTRY_MODIFY,
-                        StandardWatchEventKinds.ENTRY_CREATE);
+        boolean registeredAny = false;
+        try {
+            // Register each directory for modification events
+            for (String dirPath : directoriesToWatch) {
+                if (dirPath == null || dirPath.isEmpty()) {
+                    continue;
+                }
+                Path dir = Paths.get(dirPath);
+                if (Files.isDirectory(dir)) {
+                    dir.register(service, StandardWatchEventKinds.ENTRY_MODIFY,
+                            StandardWatchEventKinds.ENTRY_CREATE);
+                    registeredAny = true;
+                }
             }
+        } catch (IOException | RuntimeException e) {
+            executor.shutdownNow();
+            try {
+                service.close();
+            } catch (IOException closeError) {
+                e.addSuppressed(closeError);
+            }
+            throw e;
         }
 
+        if (!registeredAny) {
+            executor.shutdownNow();
+            service.close();
+            return;
+        }
+
+        watchService = service;
+        watchExecutor = executor;
         watching = true;
 
         // Start the watch loop
-        watchExecutor.submit(this::watchLoop);
+        executor.submit(this::watchLoop);
     }
 
     /**
@@ -985,18 +1133,25 @@ public class FxLoader {
     public void stopFileWatching() {
         watching = false;
 
-        if (watchExecutor != null) {
-            watchExecutor.shutdownNow();
-            watchExecutor = null;
+        WatchService service = watchService;
+        watchService = null;
+        if (service != null) {
+            try {
+                service.close();
+            } catch (IOException e) {
+                LOG.log(System.Logger.Level.DEBUG, "Failed to close FxLoader WatchService", e);
+            }
         }
 
-        if (watchService != null) {
+        ExecutorService executor = watchExecutor;
+        watchExecutor = null;
+        if (executor != null) {
+            executor.shutdownNow();
             try {
-                watchService.close();
-            } catch (IOException e) {
-                // Ignore close errors
+                executor.awaitTermination(1, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
-            watchService = null;
         }
     }
 
@@ -1014,32 +1169,36 @@ public class FxLoader {
             try {
                 WatchKey key = service.take();
                 for (WatchEvent<?> event : key.pollEvents()) {
-                    WatchEvent.Kind<?> kind = event.kind();
                     Path changedFile = (Path) event.context();
-
-                    String fileName = changedFile.toString().toLowerCase();
+                    String changed = changedFile.toString().replace('\\', '/');
+                    String fileName = changed.toLowerCase(Locale.ROOT);
                     if (!shouldReload(fileName)) {
                         continue;
                     }
                     if (fileName.endsWith(".fxml")) {
                         // Find matching loaded FXML and trigger reload
                         for (LoadedFxmlInfo info : loadedFxmlMap.values()) {
-                            if (info.fxmlPath.endsWith(changedFile.toString())) {
-                                Platform.runLater(() -> {
-                                    try {
-                                        reloadFxml(info.fxmlPath);
-                                    } catch (IOException e) {
-                                        LOG.log(System.Logger.Level.ERROR, () -> "Failed to reload FXML: " + info.fxmlPath
-                                                + " - " + e.getMessage());
-                                    }
-                                });
+                            if (info.fxmlPath.endsWith(changed)) {
+                                try {
+                                    Platform.runLater(() -> {
+                                        try {
+                                            reloadFxml(info.fxmlPath);
+                                        } catch (Exception e) {
+                                            LOG.log(System.Logger.Level.ERROR, () -> "Failed to reload FXML: " + info.fxmlPath
+                                                    + " - " + e.getMessage());
+                                        }
+                                    });
+                                } catch (IllegalStateException e) {
+                                    LOG.log(System.Logger.Level.DEBUG,
+                                            "JavaFX toolkit is shutting down; skipping FXML reload", e);
+                                }
                                 break;
                             }
                         }
                     } else if (fileName.endsWith(".css")) {
                         // Find matching loaded CSS and trigger reload
                         for (LoadedCssInfo info : loadedCssMap.values()) {
-                            if (info.cssPath.endsWith(changedFile.toString())) {
+                            if (info.cssPath.endsWith(changed)) {
                                 try {
                                     reloadCss(info.cssPath);
                                 } catch (Exception e) {
@@ -1077,15 +1236,38 @@ public class FxLoader {
     }
 
     /**
-     * Compute the bean name for a controller class. Uses the simple class name
-     * with first letter lowercased by default.
+     * Resolves a classpath resource through the thread context class loader.
+     * ClassLoader#getResource does not accept a leading slash, so it is removed.
      */
-    private String computeBeanName(Class<?> clazz) {
-        String simpleName = clazz.getSimpleName();
-        if (simpleName.isEmpty()) {
+    private static URL contextResource(String path) {
+        ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
+        if (contextClassLoader == null) {
             return null;
         }
-        // Lowercase first letter
-        return Character.toLowerCase(simpleName.charAt(0)) + simpleName.substring(1);
+        String resourcePath = path.startsWith("/") ? path.substring(1) : path;
+        return contextClassLoader.getResource(resourcePath);
+    }
+
+    /**
+     * Reloads the controller bean under its annotation-processor name (the
+     * simple class name), falling back to the decapitalized name used by
+     * legacy or manual registrations.
+     */
+    private boolean reloadControllerBean(String beanName) {
+        if (warmup.hotReload().reload(beanName)) {
+            return true;
+        }
+        String decapitalized = Character.toLowerCase(beanName.charAt(0)) + beanName.substring(1);
+        return !decapitalized.equals(beanName) && warmup.hotReload().reload(decapitalized);
+    }
+
+    /**
+     * Computes the bean name for a controller class. The annotation processor
+     * registers {@code @FxController} beans under the simple class name, so the
+     * name must not be decapitalized.
+     */
+    String computeBeanName(Class<?> clazz) {
+        String simpleName = clazz.getSimpleName();
+        return simpleName.isEmpty() ? null : simpleName;
     }
 }

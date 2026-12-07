@@ -2,6 +2,7 @@ package io.github.yasmramos.warmup.javafx;
 
 import javafx.scene.Parent;
 
+import java.util.Objects;
 import java.util.ResourceBundle;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -31,9 +32,9 @@ public final class FxView<T> implements AutoCloseable {
 
     FxView(Parent root, T controller, String fxmlPath, Class<?> controllerClass,
            ResourceBundle resourceBundle, Runnable onClose) {
-        this.root = root;
+        this.root = Objects.requireNonNull(root, "root");
         this.controller = controller;
-        this.fxmlPath = fxmlPath;
+        this.fxmlPath = Objects.requireNonNull(fxmlPath, "fxmlPath");
         this.controllerClass = controllerClass;
         this.resourceBundle = resourceBundle;
         this.onClose = onClose;

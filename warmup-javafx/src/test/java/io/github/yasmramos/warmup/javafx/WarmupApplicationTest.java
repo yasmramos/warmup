@@ -78,6 +78,34 @@ class WarmupApplicationTest {
         app.stop();
     }
 
+    @Test
+    void enableHotReloadBeforeInitDoesNotThrow() {
+        TestWarmupApplication app = new TestWarmupApplication();
+
+        assertDoesNotThrow(app::enableHotReload,
+                "enableHotReload must tolerate being called before init()");
+    }
+
+    @Test
+    void isDevelopmentModeBeforeInitReturnsFalse() {
+        TestWarmupApplication app = new TestWarmupApplication();
+
+        assertFalse(app.isDevelopmentMode(),
+                "isDevelopmentMode must not NPE before init()");
+    }
+
+    @Test
+    void registerSceneForHotReloadRejectsNullStage() throws Exception {
+        TestWarmupApplication app = new TestWarmupApplication();
+        app.init();
+        try {
+            assertThrows(IllegalArgumentException.class,
+                    () -> app.registerSceneForHotReload(null, (FxView<?>) null));
+        } finally {
+            app.stop();
+        }
+    }
+
     /**
      * Concrete test implementation of WarmupApplication.
      */

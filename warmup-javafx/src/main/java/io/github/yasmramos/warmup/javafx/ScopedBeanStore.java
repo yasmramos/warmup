@@ -3,12 +3,15 @@ package io.github.yasmramos.warmup.javafx;
 import io.github.yasmramos.warmup.annotations.PreDestroy;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -22,7 +25,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class ScopedBeanStore implements AutoCloseable {
 
     private static final System.Logger LOG = System.getLogger(ScopedBeanStore.class.getName());
-    private static final Map<Class<?>, List<Method>> PRE_DESTROY_METHODS = new ConcurrentHashMap<>();
+    private static final ClassValue<List<Method>> PRE_DESTROY_METHODS = new ClassValue<>() {
+        @Override
+        protected List<Method> computeValue(Class<?> type) {
+            return findPreDestroyMethods(type);
+        }
+    };
 
     private final Map<String, Object> beans = new LinkedHashMap<>();
     private final AtomicBoolean destroyed = new AtomicBoolean();
@@ -40,11 +48,14 @@ final class ScopedBeanStore implements AutoCloseable {
             throw new IllegalStateException(
                     "Cannot resolve '" + beanName + "': this UI scope has already been closed");
         }
-        Object existing = beans.get(beanName);
-        if (existing != null) {
-            return (T) existing;
+        if (beans.containsKey(beanName)) {
+            return (T) beans.get(beanName);
         }
         T created = factory.get();
+        if (created == null) {
+            throw new IllegalStateException(
+                    "Factory for bean '" + beanName + "' returned null; UI-scoped beans must not be null");
+        }
         beans.put(beanName, created);
         return created;
     }
@@ -80,8 +91,7 @@ final class ScopedBeanStore implements AutoCloseable {
             return;
         }
 
-        List<Method> methods = PRE_DESTROY_METHODS.computeIfAbsent(
-                bean.getClass(), ScopedBeanStore::findPreDestroyMethods);
+        List<Method> methods = PRE_DESTROY_METHODS.get(bean.getClass());
 
         if (methods.isEmpty()) {
             if (bean instanceof AutoCloseable closeable) {
@@ -107,15 +117,37 @@ final class ScopedBeanStore implements AutoCloseable {
 
     private static List<Method> findPreDestroyMethods(Class<?> type) {
         List<Method> methods = new ArrayList<>();
+        Set<String> seenSignatures = new HashSet<>();
         for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
+            List<Method> declared = new ArrayList<>();
             for (Method method : current.getDeclaredMethods()) {
-                if (method.isAnnotationPresent(PreDestroy.class) && method.getParameterCount() == 0) {
+                if (!method.isAnnotationPresent(PreDestroy.class)
+                        || method.getParameterCount() != 0
+                        || Modifier.isStatic(method.getModifiers())
+                        || method.isSynthetic()
+                        || method.isBridge()) {
+                    continue;
+                }
+                // A subclass override is the most-derived implementation. Invoking
+                // the superclass Method would dispatch virtually to the override
+                // and run it twice, so keep only the first (most-derived) one.
+                if (!seenSignatures.add(method.getName())) {
+                    continue;
+                }
+                declared.add(method);
+            }
+            declared.sort(Comparator.comparing(Method::getName));
+            for (Method method : declared) {
+                try {
                     if (!method.trySetAccessible()) {
                         LOG.log(System.Logger.Level.WARNING,
                                 "Cannot access @PreDestroy method " + method + "; skipping");
                         continue;
                     }
                     methods.add(method);
+                } catch (SecurityException e) {
+                    LOG.log(System.Logger.Level.WARNING,
+                            "Cannot access @PreDestroy method " + method + "; skipping", e);
                 }
             }
         }

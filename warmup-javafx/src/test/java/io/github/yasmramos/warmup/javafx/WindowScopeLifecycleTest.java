@@ -23,6 +23,8 @@ class WindowScopeLifecycleTest extends ApplicationTest {
 
     @Test
     void onStartRunsOnFxThreadAndSharesWindowScope() throws Exception {
+        StartApp.CREATED.set(0);
+        StartApp.CLOSED.set(0);
         StartApp app = new StartApp();
         app.init();
 
@@ -54,9 +56,47 @@ class WindowScopeLifecycleTest extends ApplicationTest {
         });
     }
 
+    @Test
+    void hidingStageDestroysWindowScopedBeans() throws Exception {
+        StartApp.CREATED.set(0);
+        StartApp.CLOSED.set(0);
+        StartApp app = new StartApp();
+        app.init();
+
+        Stage[] holder = new Stage[1];
+        interact(() -> {
+            holder[0] = new Stage();
+            try {
+                app.start(holder[0]);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            holder[0].show();
+        });
+        Stage stage = holder[0];
+
+        assertEquals(1, StartApp.CREATED.get());
+        assertEquals(0, StartApp.CLOSED.get(), "hiding the stage must not run before hide()");
+
+        interact(stage::hide);
+
+        assertEquals(1, StartApp.CLOSED.get(),
+                "hiding the primary stage must destroy its window-scoped beans");
+
+        interact(() -> {
+            try {
+                app.stop();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            stage.close();
+        });
+    }
+
     static class StartApp extends WarmupApplication {
 
         static final AtomicInteger CREATED = new AtomicInteger();
+        static final AtomicInteger CLOSED = new AtomicInteger();
         static final AtomicReference<WindowScopedBean> FIRST = new AtomicReference<>();
         static final AtomicReference<WindowScopedBean> SECOND = new AtomicReference<>();
 
@@ -80,6 +120,11 @@ class WindowScopeLifecycleTest extends ApplicationTest {
         }
     }
 
-    public static class WindowScopedBean {
+    public static class WindowScopedBean implements AutoCloseable {
+
+        @Override
+        public void close() {
+            StartApp.CLOSED.incrementAndGet();
+        }
     }
 }
