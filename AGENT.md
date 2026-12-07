@@ -7,15 +7,21 @@
 > **Última actualización**: 2026-12-07
 > **Versión del proyecto**: 1.0.0-SNAPSHOT
 > **Branch actual**: `develop`
+>
+> **Idioma**: todo lo que se commitea o publica va en **inglés** (ver §1.1).
 
 ---
 
 ## 1. Idioma y estilo
 
 ### 1.1. Idioma
-- **Código, comentarios, Javadoc, commits y documentación**: **inglés** (sin excepciones).
-- **Discusión con el humano**: español (si el humano escribe en español).
-- **Mensajes de error de compilación/runtime**: inglés (los usuarios internacionales los verán).
+- **Todo el contenido que se commitea o publica va en inglés, sin excepciones**: código,
+  identificadores, comentarios, Javadoc, mensajes de commit, nombres de rama, títulos y
+  descripciones de PR/MR, documentación (README, `docs/`, CHANGELOG), tests, configuración y
+  mensajes de error de compilación/runtime.
+- **Discusión con el humano**: español permitido en el chat si el humano escribe en español.
+- **Regla práctica**: si el texto puede acabar en el repositorio, en un PR, en una release note
+  o en un log visible para el usuario, se escribe en inglés.
 
 ### 1.2. Javadoc
 - **Obligatorio** en toda clase/método `public` o `protected`.
@@ -97,25 +103,25 @@ WIP ← no usar WIP, usar draft PR
 - **Título**: mismo formato que commit (Conventional Commits).
 - **Descripción**:
 ```markdown
-## Qué
-[Descripción breve del cambio]
+## What
+[Brief description of the change]
 
-## Por qué
-[Motivación: bug que arregla, feature que añade, deuda que paga]
+## Why
+[Motivation: bug fixed, feature added, debt paid]
 
-## Cómo probar
-- [ ] `mvn test` pasa
-- [ ] Test manual: [pasos]
-- [ ] Screenshots (si es UI)
+## How to test
+- [ ] `mvn test` passes
+- [ ] Manual test: [steps]
+- [ ] Screenshots (if UI)
 
 ## Checklist
-- [ ] Tests pasan
-- [ ] Sin warnings de compilación (`mvn clean install -Pstrict`)
-- [ ] Javadoc en métodos públicos nuevos
-- [ ] CHANGELOG actualizado (si aplica)
-- [ ] No se reintroducen bugs P0 conocidos (ver §7)
-- [ ] Si toca API pública, se ha discutido con el humano
-    Merge: squash & merge a develop (historial limpio).
+- [ ] Tests pass
+- [ ] No compilation warnings (`mvn clean install -Pstrict`)
+- [ ] Javadoc on new public methods
+- [ ] CHANGELOG updated (if applicable)
+- [ ] No known P0 bugs reintroduced (see §7)
+- [ ] If public API is touched, it has been discussed with the human
+    Merge: squash & merge to develop (clean history).
 
     Delete branch: sí, tras merge.
 
