@@ -33,6 +33,9 @@ import javafx.stage.WindowEvent;
  */
 public abstract class WarmupApplication extends Application {
 
+    private static final System.Logger LOG =
+            System.getLogger(WarmupApplication.class.getName());
+
     private Warmup warmup;
     private FxLoader fxLoader;
 
@@ -90,7 +93,7 @@ public abstract class WarmupApplication extends Application {
                     fxLoader.closeAll();
                 }
             } catch (Exception e) {
-                e.printStackTrace();
+                LOG.log(System.Logger.Level.WARNING, "Failed to close JavaFX scopes", e);
             }
             try {
                 // Shutdown container
@@ -98,7 +101,7 @@ public abstract class WarmupApplication extends Application {
                     warmup.shutdown();
                 }
             } catch (Exception e) {
-                e.printStackTrace();
+                LOG.log(System.Logger.Level.WARNING, "Failed to shut down the Warmup container", e);
             }
         }
     }
