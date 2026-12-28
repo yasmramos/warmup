@@ -20,7 +20,6 @@ import java.nio.file.WatchEvent;
 import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -945,19 +944,17 @@ public class FxLoader implements AutoCloseable {
     }
 
     /**
-     * Reload every FXML that has been loaded through this loader.
+     * Reload every tracked view. Loading the same FXML by path and by
+     * controller class creates two entries, so both views are reloaded.
      *
-     * @return the newly loaded roots, one per distinct FXML path
+     * @return one new root per tracking key
      * @throws IOException if any FXML fails to reload
      */
     public List<Parent> reloadAll() throws IOException {
-        Set<String> paths = new LinkedHashSet<>();
-        for (LoadedFxmlInfo info : loadedFxmlMap.values()) {
-            paths.add(info.fxmlPath);
-        }
-        List<Parent> roots = new ArrayList<>(paths.size());
-        for (String path : paths) {
-            roots.add(reloadFxml(path));
+        List<String> keys = List.copyOf(loadedFxmlMap.keySet());
+        List<Parent> roots = new ArrayList<>(keys.size());
+        for (String key : keys) {
+            roots.add(reloadFxml(key));
         }
         return roots;
     }

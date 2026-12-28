@@ -222,8 +222,12 @@ fallback (last registration wins) but is not suitable for multiple scenes.
 fxLoader.reloadFxml("/com/example/main.fxml");
 fxLoader.reloadController(MainController.class);
 fxLoader.reloadCss("/com/example/styles.css");
-fxLoader.reloadAll(); // every FXML loaded through this loader
+fxLoader.reloadAll(); // one new root per tracked view
 ```
+
+If you load the same FXML by path and by controller class, `reloadAll()`
+reloads both views. A root replacer registered for that path receives both
+new roots.
 
 ### CSS hot-reload
 
@@ -336,7 +340,7 @@ fxLoader.withWindow(stage, () -> warmup.resolve(WorkspaceState.class));
 | `reloadFxml(String fxmlPath)` | Reload a previously loaded FXML. |
 | `reloadController(Class<T>)` | Reload a controller's FXML and factory. |
 | `reloadCss(String cssPath)` | Reload a stylesheet. |
-| `reloadAll()` | Reload every tracked FXML. |
+| `reloadAll()` | Reload every tracked view and return one root per tracking key. |
 | `registerRootReplacer(String, Consumer<Parent>)` | Track one scene per FXML. |
 | `unregisterRootReplacer(String, Consumer<Parent>)` | Stop tracking. |
 | `startFileWatching(String...)` | Watch directories for changes. |

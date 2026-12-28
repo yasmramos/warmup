@@ -332,7 +332,34 @@ class FxLoaderTest extends ApplicationTest {
         fxLoader.loadController(TestControllerWithFxml.class);
         fxLoader.loadController(SecondController.class);
 
-        assertEquals(2, fxLoader.reloadAll().size(), "reloadAll() should reload each distinct FXML once");
+        assertEquals(2, fxLoader.reloadAll().size(), "reloadAll() should reload each tracked view once");
+    }
+
+    @Test
+    void reloadAll_sameFxmlByPathAndClass_reloadsBothViews() throws Exception {
+        warmup.register("testControllerWithFxml", TestControllerWithFxml.class,
+                TestControllerWithFxml::new, Scope.PROTOTYPE);
+        String path = TestControllerWithFxml.class.getAnnotation(FxController.class).fxml();
+        var byPath = fxLoader.loadView(path);
+        var byClass = fxLoader.loadView(TestControllerWithFxml.class);
+        Map<String, Object> originals = Map.copyOf(trackedFxmlEntries());
+        assertNotSame(byPath.controller(), byClass.controller());
+        assertNotSame(byPath.root(), byClass.root());
+
+        List<Parent> replacements = new ArrayList<>();
+        fxLoader.registerRootReplacer(path, replacements::add);
+
+        List<Parent> roots = fxLoader.reloadAll();
+
+        assertEquals(2, roots.size());
+        assertEquals(roots, replacements);
+        assertNotSame(roots.get(0), roots.get(1));
+        assertFalse(roots.contains(byPath.root()));
+        assertFalse(roots.contains(byClass.root()));
+
+        Map<String, Object> reloaded = trackedFxmlEntries();
+        assertEquals(originals.keySet(), reloaded.keySet());
+        originals.forEach((key, entry) -> assertNotSame(entry, reloaded.get(key), key));
     }
 
     @Test
