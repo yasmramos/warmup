@@ -36,6 +36,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /**
@@ -71,6 +72,16 @@ public class FxLoader implements AutoCloseable {
 
     // Track loaded CSS stylesheets for hot-reload
     private final ConcurrentHashMap<String, LoadedCssInfo> loadedCssMap;
+
+    // Roots that received a tracked stylesheet through @FxController(css = ...).
+    // Scene#getStylesheets() is separate from Parent#getStylesheets(), so a CSS
+    // reload has to refresh both.
+    private final Map<Parent, Set<String>> stylesheetRoots = new ConcurrentHashMap<>();
+
+    // Monotonic version appended to file: URLs on reload. JavaFX caches parsed
+    // stylesheets per URL, so removing and re-adding the same URL keeps the old
+    // rules; a versioned URL forces a re-parse.
+    private final AtomicLong cssReloadVersion = new AtomicLong();
 
     // WatchService for monitoring FXML/CSS file changes
     private volatile WatchService watchService;
@@ -120,11 +131,19 @@ public class FxLoader implements AutoCloseable {
     private static class LoadedCssInfo {
 
         final String cssPath;
-        final String resolvedUrl;
+        /** Resource URL without any cache-busting parameter. */
+        final String baseUrl;
+        /** URL currently applied to scenes and roots (versioned after a reload). */
+        final String appliedUrl;
 
-        LoadedCssInfo(String cssPath, String resolvedUrl) {
+        LoadedCssInfo(String cssPath, String baseUrl) {
+            this(cssPath, baseUrl, baseUrl);
+        }
+
+        LoadedCssInfo(String cssPath, String baseUrl, String appliedUrl) {
             this.cssPath = cssPath;
-            this.resolvedUrl = resolvedUrl;
+            this.baseUrl = baseUrl;
+            this.appliedUrl = appliedUrl;
         }
     }
 
@@ -231,6 +250,10 @@ public class FxLoader implements AutoCloseable {
     /**
      * Load a CSS stylesheet and track it for hot-reload.
      *
+     * <p>The returned URL is the one that should be applied to a scene or root;
+     * after a {@link #reloadCss(String)} it carries a cache-busting version so
+     * JavaFX re-parses the file instead of reusing the cached stylesheet.</p>
+     *
      * @param cssPath path to CSS file
      * @return resolved URL of the CSS file, or null if not found
      */
@@ -239,18 +262,25 @@ public class FxLoader implements AutoCloseable {
         if (cssPath.isEmpty()) {
             return null;
         }
+        URL cssUrl = resolveCssUrl(cssPath);
+        if (cssUrl == null) {
+            return null;
+        }
+        String resolvedUrl = cssUrl.toExternalForm();
+        LoadedCssInfo info = loadedCssMap.compute(cssPath, (key, existing) ->
+                existing != null && existing.baseUrl.equals(resolvedUrl)
+                        ? existing
+                        : new LoadedCssInfo(key, resolvedUrl));
+        return info.appliedUrl;
+    }
+
+    private URL resolveCssUrl(String cssPath) {
         URL cssUrl = getClass().getResource(cssPath);
         if (cssUrl == null) {
             // Try as absolute path
             cssUrl = contextResource(cssPath);
         }
-
-        if (cssUrl != null) {
-            String resolvedUrl = cssUrl.toExternalForm();
-            loadedCssMap.put(cssPath, new LoadedCssInfo(cssPath, resolvedUrl));
-            return resolvedUrl;
-        }
-        return null;
+        return cssUrl;
     }
 
     /**
@@ -405,12 +435,9 @@ public class FxLoader implements AutoCloseable {
             bundle = ResourceBundle.getBundle(annotation.bundle());
         }
 
-        FxView<T> view = (FxView<T>) loadViewInternal(controllerClass, fxmlPath, bundle, window);
-        // Idempotent: loadViewInternal also applies the stylesheets declared on
-        // the actual controller instance (covers path-based loads).
-        applyStylesheets(annotation.css(), view.root());
-        return view;
+        return (FxView<T>) loadViewInternal(controllerClass, fxmlPath, bundle, window);
     }
+
     /**
      * Load FXML automatically from a {@link FxController} annotation.
      *
@@ -453,6 +480,12 @@ public class FxLoader implements AutoCloseable {
         return annotation;
     }
 
+    /**
+     * Adds the given stylesheets to a scene graph root and remembers the root so
+     * a later {@link #reloadCss(String)} can refresh it.
+     *
+     * <p>Must run on the JavaFX Application Thread.</p>
+     */
     private void applyStylesheets(String[] cssPaths, Parent root) {
         if (root == null || cssPaths == null) {
             return;
@@ -462,9 +495,35 @@ public class FxLoader implements AutoCloseable {
                 continue;
             }
             String resolved = loadCss(cssPath);
-            if (resolved != null && !root.getStylesheets().contains(resolved)) {
+            if (resolved == null) {
+                continue;
+            }
+            if (!root.getStylesheets().contains(resolved)) {
                 root.getStylesheets().add(resolved);
             }
+            stylesheetRoots.computeIfAbsent(root, key -> ConcurrentHashMap.newKeySet()).add(cssPath);
+        }
+    }
+
+    /**
+     * Applies the stylesheets declared by the loaded controller, or by the
+     * requested controller class when the FXML declares no controller.
+     *
+     * <p>Called from the FX load action, because it mutates the scene graph.</p>
+     */
+    private void applyDeclaredStylesheets(Class<?> controllerClass, FXMLLoader loader) {
+        if (!(loader.getRoot() instanceof Parent root)) {
+            return;
+        }
+        Object controller = loader.getController();
+        FxController annotation = controller != null
+                ? controller.getClass().getAnnotation(FxController.class)
+                : null;
+        if (annotation == null && controllerClass != null) {
+            annotation = controllerClass.getAnnotation(FxController.class);
+        }
+        if (annotation != null) {
+            applyStylesheets(annotation.css(), root);
         }
     }
 
@@ -538,6 +597,7 @@ public class FxLoader implements AutoCloseable {
                     activatedWindow = true;
                 }
                 loader.load();
+                applyDeclaredStylesheets(controllerClass, loader);
                 return null;
             } finally {
                 if (activatedWindow) {
@@ -612,15 +672,6 @@ public class FxLoader implements AutoCloseable {
         }
         Object controller = loader.getController();
 
-        // Apply stylesheets declared on the controller, including path-based loads
-        // where the controller type is only known after parsing the FXML.
-        if (controller != null) {
-            FxController controllerAnnotation = controller.getClass().getAnnotation(FxController.class);
-            if (controllerAnnotation != null) {
-                applyStylesheets(controllerAnnotation.css(), root);
-            }
-        }
-
         // Track this loaded FXML for potential hot-reload
         String trackingKey = buildTrackingKey(controllerClass, fxmlPath);
         LoadedFxmlInfo info = new LoadedFxmlInfo(fxmlPath, resourceBundle, controllerClass, window);
@@ -629,6 +680,7 @@ public class FxLoader implements AutoCloseable {
 
         return new FxView<>(root, controller, fxmlPath, controllerClass, resourceBundle, () -> {
             viewScopeHandler.destroyScope(viewScope);
+            stylesheetRoots.remove(root);
             // Remove only this view's entry: a reload may have replaced it with
             // a newer LoadedFxmlInfo under the same tracking key.
             loadedFxmlMap.remove(trackingKey, info);
@@ -722,7 +774,10 @@ public class FxLoader implements AutoCloseable {
      *
      * <p>When at least one root replacer is registered, the previous view scope
      * is destroyed on a later JavaFX pulse so replacers that install the new
-     * root with {@link Platform#runLater(Runnable)} can finish first.</p>
+     * root with {@link Platform#runLater(Runnable)} can finish first. Replacers
+     * always run on the JavaFX Application Thread; when this method is called
+     * from another thread they are dispatched and awaited (bounded by the FX
+     * dispatch timeout).</p>
      *
      * @param fxmlPath the FXML path (or controller tracking key) to reload
      * @return the newly loaded root
@@ -825,7 +880,49 @@ public class FxLoader implements AutoCloseable {
         });
     }
 
+    /**
+     * Notifies every replacer that tracks the given FXML. Replacers touch the
+     * scene graph, so they always run on the JavaFX Application Thread; when a
+     * reload is triggered from another thread the notification is dispatched
+     * and awaited (bounded by the FX dispatch timeout) so the caller observes
+     * the same "replacers have run" guarantee as before.
+     */
     private void notifyRootReplacers(String fxmlPath, Parent newRoot) {
+        if (Platform.isFxApplicationThread()) {
+            notifyRootReplacersNow(fxmlPath, newRoot);
+            return;
+        }
+        CompletableFuture<Void> notified = new CompletableFuture<>();
+        try {
+            Platform.runLater(() -> {
+                try {
+                    notifyRootReplacersNow(fxmlPath, newRoot);
+                    notified.complete(null);
+                } catch (Throwable t) {
+                    notified.completeExceptionally(t);
+                }
+            });
+        } catch (IllegalStateException e) {
+            // The FX toolkit is shutting down; notify inline so the caller still
+            // observes the new root.
+            notifyRootReplacersNow(fxmlPath, newRoot);
+            return;
+        }
+        try {
+            notified.get(fxDispatchTimeoutSeconds, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (TimeoutException e) {
+            LOG.log(System.Logger.Level.WARNING,
+                    "Timed out after " + fxDispatchTimeoutSeconds
+                    + "s waiting for root replacers to run for " + fxmlPath);
+        } catch (ExecutionException e) {
+            LOG.log(System.Logger.Level.WARNING,
+                    "Root replacers failed for " + fxmlPath, e.getCause());
+        }
+    }
+
+    private void notifyRootReplacersNow(String fxmlPath, Parent newRoot) {
         Consumer<Parent> global = sceneRootReplacer;
         if (global != null) {
             invokeRootReplacer(global, newRoot, "global");
@@ -981,6 +1078,7 @@ public class FxLoader implements AutoCloseable {
         windowScopeHandler.closeAll();
         loadedFxmlMap.clear();
         loadedCssMap.clear();
+        stylesheetRoots.clear();
         controllerCache.clear();
         rootReplacers.clear();
         registeredScenes.clear();
@@ -999,10 +1097,14 @@ public class FxLoader implements AutoCloseable {
     }
 
     /**
-     * Hot-reload a CSS stylesheet. This method: 1. Re-resolves the CSS URL to
-     * pick up any file changes 2. Updates registered scenes with the new
-     * stylesheet URL (forces re-apply) 3. Invokes the stylesheetReplacer
-     * callback if set
+     * Hot-reload a CSS stylesheet. Re-resolves the CSS URL, applies a versioned
+     * URL (so JavaFX re-parses the file instead of reusing its cached
+     * stylesheet), updates every registered scene and every root that received
+     * the stylesheet through {@code @FxController(css = ...)}, and invokes the
+     * stylesheet replacer callback if set.
+     *
+     * <p>Scene and root updates are marshalled to the JavaFX Application Thread
+     * when this method is called from another thread.</p>
      *
      * @param cssPath the path to the CSS file to reload
      * @throws Exception if CSS reload fails
@@ -1021,38 +1123,62 @@ public class FxLoader implements AutoCloseable {
             return;
         }
 
-        // Re-resolve the CSS URL to pick up changes
-        URL cssUrl = getClass().getResource(info.cssPath);
+        URL cssUrl = resolveCssUrl(info.cssPath);
         if (cssUrl == null) {
-            cssUrl = contextResource(info.cssPath);
+            LOG.log(System.Logger.Level.WARNING,
+                    "Cannot reload stylesheet " + info.cssPath + ": no longer found on the classpath");
+            return;
         }
 
-        if (cssUrl != null) {
-            String newResolvedUrl = cssUrl.toExternalForm();
+        String baseUrl = cssUrl.toExternalForm();
+        String appliedUrl = versionedCssUrl(baseUrl, cssReloadVersion.incrementAndGet());
+        String previousUrl = info.appliedUrl;
+        loadedCssMap.put(cssPath, new LoadedCssInfo(info.cssPath, baseUrl, appliedUrl));
 
-            // Update all registered scenes by removing and re-adding the stylesheet
-            // This forces JavaFX to re-apply the styles
-            Platform.runLater(() -> {
-                for (Scene scene : registeredScenes) {
-                    // Remove old stylesheet URL if present
-                    ObservableList<String> stylesheets = scene.getStylesheets();
-                    if (stylesheets.contains(info.resolvedUrl)) {
-                        stylesheets.remove(info.resolvedUrl);
-                    }
-                    // Add new (or same) URL to force refresh
-                    stylesheets.add(newResolvedUrl);
-                }
-            });
-
-            // Update the tracked URL
-            loadedCssMap.put(cssPath, new LoadedCssInfo(info.cssPath, newResolvedUrl));
-
-            // Invoke stylesheet replacer callback if set
-            List<String> allUrls = new ArrayList<>();
-            for (LoadedCssInfo cssInfo : loadedCssMap.values()) {
-                allUrls.add(cssInfo.resolvedUrl);
+        runOnFxThread(() -> {
+            for (Scene scene : registeredScenes) {
+                replaceStylesheet(scene.getStylesheets(), previousUrl, appliedUrl);
             }
-            invokeStylesheetReplacer(allUrls);
+            for (Map.Entry<Parent, Set<String>> entry : stylesheetRoots.entrySet()) {
+                if (entry.getValue().contains(cssPath)) {
+                    replaceStylesheet(entry.getKey().getStylesheets(), previousUrl, appliedUrl);
+                }
+            }
+        });
+
+        // Invoke stylesheet replacer callback if set
+        List<String> allUrls = new ArrayList<>();
+        for (LoadedCssInfo cssInfo : loadedCssMap.values()) {
+            allUrls.add(cssInfo.appliedUrl);
+        }
+        invokeStylesheetReplacer(allUrls);
+    }
+
+    private static void replaceStylesheet(ObservableList<String> stylesheets, String previousUrl, String appliedUrl) {
+        stylesheets.remove(previousUrl);
+        if (!stylesheets.contains(appliedUrl)) {
+            stylesheets.add(appliedUrl);
+        }
+    }
+
+    /**
+     * Appends a version query parameter so JavaFX parses the file again. Only
+     * {@code file:} URLs are versioned: for other protocols (e.g. {@code jar:})
+     * a query would change the resource name and break resolution.
+     */
+    private static String versionedCssUrl(String url, long version) {
+        if (!url.startsWith("file:")) {
+            return url;
+        }
+        char separator = url.indexOf('?') >= 0 ? '&' : '?';
+        return url + separator + "warmupReload=" + version;
+    }
+
+    private static void runOnFxThread(Runnable action) {
+        if (Platform.isFxApplicationThread()) {
+            action.run();
+        } else {
+            Platform.runLater(action);
         }
     }
 
@@ -1077,7 +1203,12 @@ public class FxLoader implements AutoCloseable {
      * @throws IOException if WatchService cannot be created
      */
     public void startFileWatching(String... directoriesToWatch) throws IOException {
-        if (!developmentMode || watching) {
+        if (!developmentMode) {
+            LOG.log(System.Logger.Level.DEBUG,
+                    "startFileWatching ignored: development mode is disabled");
+            return;
+        }
+        if (watching) {
             return;
         }
         Objects.requireNonNull(directoriesToWatch, "directoriesToWatch");
@@ -1168,11 +1299,16 @@ public class FxLoader implements AutoCloseable {
         while (watching && !Thread.currentThread().isInterrupted()) {
             try {
                 WatchKey key = service.take();
+                String watchedDirectory = key.watchable() instanceof Path path
+                        ? path.toString().replace('\\', '/')
+                        : "";
                 for (WatchEvent<?> event : key.pollEvents()) {
                     Path changedFile = (Path) event.context();
                     String changed = changedFile.toString().replace('\\', '/');
                     String fileName = changed.toLowerCase(Locale.ROOT);
-                    if (!shouldReload(fileName)) {
+                    // Debounce per watched file, not per bare file name: two
+                    // directories can contain files with the same name.
+                    if (!shouldReload((watchedDirectory + "/" + changed).toLowerCase(Locale.ROOT))) {
                         continue;
                     }
                     if (fileName.endsWith(".fxml")) {

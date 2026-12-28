@@ -2,8 +2,11 @@ package io.github.yasmramos.warmup.javafx;
 
 import io.github.yasmramos.warmup.core.Warmup;
 import io.github.yasmramos.warmup.core.container.Container;
+import io.github.yasmramos.warmup.core.scope.Scope;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
+
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -84,6 +87,21 @@ class WarmupApplicationTest {
 
         assertDoesNotThrow(app::enableHotReload,
                 "enableHotReload must tolerate being called before init()");
+    }
+
+    @Test
+    void initFailureShutsDownTheContainerAndClearsState() {
+        FailingInitApp.CLOSED.set(0);
+        FailingInitApp app = new FailingInitApp();
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class, app::init);
+
+        assertEquals("boom", failure.getMessage(), "init() must propagate the original failure");
+        assertEquals(1, FailingInitApp.CLOSED.get(),
+                "beans created during a failed startup must be destroyed");
+        assertNull(app.getWarmup(), "a failed startup must not keep the container alive");
+        assertNull(app.getFxLoader(), "a failed startup must not keep the loader alive");
+        assertDoesNotThrow(app::stop, "stop() must tolerate a failed startup");
     }
 
     @Test
@@ -229,6 +247,38 @@ class WarmupApplicationTest {
 
         @Override
         protected void onStop() throws Exception {
+        }
+    }
+
+    /**
+     * App that fails during {@link #registerBeans(Warmup)} after instantiating a
+     * closeable singleton, to prove a failed startup still destroys it.
+     */
+    private static class FailingInitApp extends WarmupApplication {
+
+        static final AtomicInteger CLOSED = new AtomicInteger();
+
+        @Override
+        protected void registerBeans(Warmup warmup) {
+            warmup.register("closeableBean", CloseableBean.class, CloseableBean::new, Scope.SINGLETON);
+            warmup.resolve(CloseableBean.class);
+            throw new IllegalStateException("boom");
+        }
+
+        @Override
+        protected void onStart(Stage stage) throws Exception {
+        }
+
+        @Override
+        protected void onStop() throws Exception {
+        }
+    }
+
+    public static class CloseableBean implements AutoCloseable {
+
+        @Override
+        public void close() {
+            FailingInitApp.CLOSED.incrementAndGet();
         }
     }
 }

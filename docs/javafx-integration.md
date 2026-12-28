@@ -26,7 +26,9 @@ The module provides:
   previous view scope.
 - **`WarmupApplication`**: a ready-to-use `Application` base class that boots
   the container, activates the primary window scope during `start`, and shuts
-  down cleanly on `stop`.
+  down cleanly on `stop`. If `init()` fails (a hook throws), it shuts the
+  container down before rethrowing, because JavaFX never calls `stop()` after a
+  failed startup.
 
 A complete, runnable example lives in [`warmup-javafx-demo`](../warmup-javafx-demo).
 
@@ -239,6 +241,15 @@ fxLoader.reloadCss("/com/example/styles.css");
 Stylesheets declared with `@FxController(css = ...)` are loaded and tracked
 automatically when the view is loaded.
 
+A reload replaces the tracked URL with a versioned one
+(`styles.css?warmupReload=N`). JavaFX caches parsed stylesheets per URL, so
+re-adding the same URL would silently keep the old rules; the version forces a
+re-parse. Both `Scene#getStylesheets()` of every registered scene and the root
+nodes that received a `@FxController(css = ...)` stylesheet are refreshed.
+Versioning is only applied to `file:` URLs: for other protocols (e.g. resources
+inside a JAR) a query string would change the resource name, so the URL is kept
+as is.
+
 ## UI Scopes (VIEW and WINDOW)
 
 `warmup-javafx` adds two custom scopes managed by `FxLoader`:
@@ -284,9 +295,11 @@ public class EditorController {
 - **Window scope**: Created on first use for a `Window`. `WarmupApplication`
   activates the primary stage's window scope around `onStart`. You can activate
   it manually with `fxLoader.beginWindowScope(window) / endWindowScope()` or
-  `fxLoader.withWindow(window, () -> { ... })`. It is destroyed when
-  `fxLoader.closeWindow(window)` is called or when the window is hidden
-  (automatically registered by `WarmupApplication`), and also by `closeAll()`.
+  `fxLoader.withWindow(window, () -> { ... })`. It is destroyed when the window
+  is closed **or hidden** (the loader binds the scope to the window's
+  `WINDOW_HIDDEN` event), so secondary stages and dialogs loaded through
+  `fxLoader.loadView(..., window)` do not leak their window-scoped beans, and
+  also by `closeAll()`.
 - **Errors**: Resolving a `@ViewScoped` bean outside an active view scope throws
   `IllegalStateException`. Resolving a `@WindowScoped` bean outside an active
   window scope throws `IllegalStateException` with guidance to use
@@ -371,6 +384,9 @@ When development mode is enabled:
    watcher); the currently displayed root is left untouched.
 5. **State is not preserved** across FXML reloads yet (planned for hot-reload
    2.0).
+6. **Root replacers run on the JavaFX Application Thread.** When a reload is
+   triggered from a background thread the loader dispatches the replacers and
+   waits for them, bounded by the FX dispatch timeout (30 s by default).
 
 ## Best Practices
 
@@ -378,6 +394,8 @@ When development mode is enabled:
 2. Use `registerSceneForHotReload(Stage, FxView)` for multi-window apps.
 3. Keep controllers as `PROTOTYPE`.
 4. Run without hot-reload periodically to validate production behavior.
+5. Close views with `FxView.close()` when they leave the screen: it destroys the
+   view scope and stops tracking the root for CSS reloads.
 
 ## Running the Demo
 
@@ -414,6 +432,17 @@ paths are resolved against the controller's package.
 1. Confirm `fxLoader.isDevelopmentMode()`.
 2. Confirm the watched directories exist and are readable.
 3. Ensure the bean name matches the reloaded controller.
+
+### CSS changes not visible
+
+1. The stylesheet must be tracked: load it through `loadCss(...)`,
+   `@FxController(css = ...)`, or add the URL returned by `loadCss(...)` to the
+   scene/root. `reloadCss(...)` only refreshes tracked targets.
+2. Make sure the scene (or root) that displays the view is registered with
+   `registerScene(scene)` or received the stylesheet from `@FxController(css)`.
+3. Resources packaged in a JAR are not versioned (a query string would break
+   the resource name), so JavaFX may keep serving the cached stylesheet. CSS
+   hot-reload is a development feature and is meant for exploded directories.
 
 ### ClassLoader leaks
 

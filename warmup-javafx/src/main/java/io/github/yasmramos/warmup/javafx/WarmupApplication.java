@@ -50,15 +50,22 @@ public abstract class WarmupApplication extends Application {
         configure(builder);
         warmup = builder.build();
 
-        // Configure beans (implemented by subclass)
-        registerBeans(warmup);
+        try {
+            // Configure beans (implemented by subclass)
+            registerBeans(warmup);
 
-        // Initialize FxLoader
-        boolean devMode = warmup.isDevelopmentMode() || Boolean.getBoolean("warmup.dev.mode");
-        fxLoader = new FxLoader(warmup, devMode);
+            // Initialize FxLoader
+            boolean devMode = warmup.isDevelopmentMode() || Boolean.getBoolean("warmup.dev.mode");
+            fxLoader = new FxLoader(warmup, devMode);
 
-        // Call custom init hook
-        onInit();
+            // Call custom init hook
+            onInit();
+        } catch (Exception | Error e) {
+            // JavaFX does not call stop() when init() fails, so a failed startup
+            // must release the container and its threads here.
+            releaseResources();
+            throw e;
+        }
     }
 
     @Override
@@ -89,22 +96,35 @@ public abstract class WarmupApplication extends Application {
             // Call custom stop hook
             onStop();
         } finally {
-            try {
-                // Destroy view/window scopes before the container shuts down
-                if (fxLoader != null) {
-                    fxLoader.closeAll();
-                }
-            } catch (Exception e) {
-                LOG.log(System.Logger.Level.WARNING, "Failed to close JavaFX scopes", e);
+            releaseResources();
+        }
+    }
+
+    /**
+     * Destroys JavaFX scopes and shuts the container down, tolerating failures
+     * so one failing step does not skip the rest. Also used when {@link #init()}
+     * fails, because JavaFX never calls {@link #stop()} in that case.
+     */
+    private void releaseResources() {
+        FxLoader loader = fxLoader;
+        fxLoader = null;
+        try {
+            // Destroy view/window scopes before the container shuts down
+            if (loader != null) {
+                loader.closeAll();
             }
-            try {
-                // Shutdown container
-                if (warmup != null) {
-                    warmup.shutdown();
-                }
-            } catch (Exception e) {
-                LOG.log(System.Logger.Level.WARNING, "Failed to shut down the Warmup container", e);
+        } catch (Exception e) {
+            LOG.log(System.Logger.Level.WARNING, "Failed to close JavaFX scopes", e);
+        }
+
+        Warmup container = warmup;
+        warmup = null;
+        try {
+            if (container != null) {
+                container.shutdown();
             }
+        } catch (Exception e) {
+            LOG.log(System.Logger.Level.WARNING, "Failed to shut down the Warmup container", e);
         }
     }
 
@@ -144,7 +164,8 @@ public abstract class WarmupApplication extends Application {
     /**
      * Returns the Warmup container.
      *
-     * @return the container, or {@code null} before {@link #init()}
+     * @return the container, or {@code null} before {@link #init()} and after
+     * {@link #stop()} (or a failed startup)
      */
     public Warmup getWarmup() {
         return warmup;
@@ -153,7 +174,8 @@ public abstract class WarmupApplication extends Application {
     /**
      * Returns the FxLoader used for loading FXML views.
      *
-     * @return the loader, or {@code null} before {@link #init()}
+     * @return the loader, or {@code null} before {@link #init()} and after
+     * {@link #stop()} (or a failed startup)
      */
     public FxLoader getFxLoader() {
         return fxLoader;

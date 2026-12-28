@@ -9,6 +9,7 @@ import io.github.yasmramos.warmup.core.jit.JITCompiler;
 import io.github.yasmramos.warmup.core.scope.Scope;
 import javafx.application.Platform;
 import javafx.scene.Parent;
+import javafx.scene.Scene;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -19,17 +20,24 @@ import java.lang.reflect.Method;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import org.testfx.framework.junit5.ApplicationTest;
 
 class FxLoaderTest extends ApplicationTest {
+
+    private static final String TEST_CSS = "/io/github/yasmramos/warmup/javafx/test.css";
 
     private FxLoader fxLoader;
     private Warmup warmup;
@@ -221,6 +229,39 @@ class FxLoaderTest extends ApplicationTest {
         assertNotNull(reloadedBundle, "Reload must preserve the resource bundle");
         assertEquals(initialBundle.getBaseBundleName(), reloadedBundle.getBaseBundleName(),
                 "Reload must reuse the same bundle as the initial load");
+    }
+
+    private void registerTestController() {
+        warmup.register("testService", TestService.class, TestService::new, Scope.SINGLETON);
+        warmup.register("testControllerWithFxml", TestControllerWithFxml.class, () -> {
+            TestControllerWithFxml controller = new TestControllerWithFxml();
+            controller.service = warmup.resolve(TestService.class);
+            return controller;
+        }, Scope.PROTOTYPE);
+    }
+
+    private static String onlyStylesheet(Parent root) {
+        List<String> stylesheets = new ArrayList<>(root.getStylesheets());
+        assertEquals(1, stylesheets.size(), "Expected exactly one stylesheet: " + stylesheets);
+        return stylesheets.get(0);
+    }
+
+    private static void runOnFxAndWait(Runnable action) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        Platform.runLater(() -> {
+            try {
+                action.run();
+            } catch (Throwable t) {
+                failure.set(t);
+            } finally {
+                done.countDown();
+            }
+        });
+        assertTrue(done.await(10, TimeUnit.SECONDS), "The JavaFX thread did not run the task in time");
+        if (failure.get() != null) {
+            throw new AssertionError("Task failed on the JavaFX thread", failure.get());
+        }
     }
 
     private Map<String, Object> trackedFxmlEntries() throws Exception {
@@ -536,6 +577,116 @@ class FxLoaderTest extends ApplicationTest {
     void testLoadFxmlWithMissingResourceThrowsIOException() {
         assertThrows(IOException.class,
                 () -> fxLoader.loadFxml("/io/github/yasmramos/warmup/javafx/missing.fxml"));
+    }
+
+    @Test
+    void reloadCssAppliesAVersionedUrlToRegisteredScenes() throws Exception {
+        String baseUrl = fxLoader.loadCss(TEST_CSS);
+        assertNotNull(baseUrl, "The test stylesheet must resolve");
+        assertFalse(baseUrl.contains("warmupReload="),
+                "The first load must use the plain resource URL");
+
+        Scene[] holder = new Scene[1];
+        runOnFxAndWait(() -> {
+            Scene scene = new Scene(new javafx.scene.layout.StackPane());
+            scene.getStylesheets().add(baseUrl);
+            fxLoader.registerScene(scene);
+            holder[0] = scene;
+        });
+
+        fxLoader.reloadCss(TEST_CSS);
+        runOnFxAndWait(() -> {
+        });
+
+        List<String> afterFirstReload = new ArrayList<>(holder[0].getStylesheets());
+        assertEquals(1, afterFirstReload.size(),
+                "The previous stylesheet URL must be replaced, not kept: " + afterFirstReload);
+        assertTrue(afterFirstReload.get(0).contains("warmupReload=1"),
+                "Reloaded stylesheets need a cache-busting version: " + afterFirstReload.get(0));
+
+        fxLoader.reloadCss(TEST_CSS);
+        runOnFxAndWait(() -> {
+        });
+
+        List<String> afterSecondReload = new ArrayList<>(holder[0].getStylesheets());
+        assertEquals(1, afterSecondReload.size(),
+                "Every reload must leave a single stylesheet URL: " + afterSecondReload);
+        assertTrue(afterSecondReload.get(0).contains("warmupReload=2"),
+                "Each reload must use a new version: " + afterSecondReload.get(0));
+    }
+
+    @Test
+    void reloadCssRefreshesRootStylesheetsDeclaredOnTheController() throws Exception {
+        registerTestController();
+
+        FxView<TestControllerWithFxml> view = fxLoader.loadView(TestControllerWithFxml.class);
+        String initialUrl = onlyStylesheet(view.root());
+        assertTrue(initialUrl.endsWith("test.css"),
+                "@FxController(css = ...) must be applied to the root: " + initialUrl);
+
+        fxLoader.reloadCss(TEST_CSS);
+        runOnFxAndWait(() -> {
+        });
+
+        String reloadedUrl = onlyStylesheet(view.root());
+        assertNotEquals(initialUrl, reloadedUrl,
+                "A CSS reload must refresh roots that received the stylesheet");
+        assertTrue(reloadedUrl.contains("warmupReload="),
+                "Reloaded root stylesheets need a cache-busting version: " + reloadedUrl);
+        view.close();
+    }
+
+    @Test
+    void closingAViewStopsRefreshingItsStylesheets() throws Exception {
+        registerTestController();
+
+        FxView<TestControllerWithFxml> view = fxLoader.loadView(TestControllerWithFxml.class);
+        view.close();
+        String beforeReload = onlyStylesheet(view.root());
+
+        fxLoader.reloadCss(TEST_CSS);
+        runOnFxAndWait(() -> {
+        });
+
+        assertEquals(beforeReload, onlyStylesheet(view.root()),
+                "A closed view must not be touched by later CSS reloads");
+    }
+
+    @Test
+    void rootReplacersRunOnTheFxThreadWhenReloadComesFromAnotherThread() throws Exception {
+        assumeFalse(Platform.isFxApplicationThread(),
+                "This test needs a non-FX test thread to exercise the dispatch path");
+
+        registerTestController();
+        fxLoader.loadView(TestControllerWithFxml.class);
+
+        CountDownLatch notified = new CountDownLatch(1);
+        AtomicBoolean onFxThread = new AtomicBoolean();
+        fxLoader.setSceneRootReplacer(root -> {
+            onFxThread.set(Platform.isFxApplicationThread());
+            notified.countDown();
+        });
+
+        fxLoader.reloadController(TestControllerWithFxml.class);
+
+        assertTrue(notified.await(10, TimeUnit.SECONDS),
+                "Root replacers must be notified after a reload");
+        assertTrue(onFxThread.get(),
+                "Root replacers mutate the scene graph and must run on the FX thread");
+    }
+
+    @Test
+    void startFileWatchingIsIgnoredOutsideDevelopmentMode() throws Exception {
+        Path watchDir = Files.createTempDirectory("warmup-fx-nodev");
+        try {
+            FxLoader loader = new FxLoader(warmup, false);
+            loader.startFileWatching(watchDir.toString());
+
+            assertFalse(isWatching(loader), "Watching must stay off outside development mode");
+            assertNull(watchServiceOf(loader), "No WatchService must be created outside development mode");
+        } finally {
+            Files.deleteIfExists(watchDir);
+        }
     }
 
     @Test
