@@ -93,6 +93,54 @@ class WindowScopeLifecycleTest extends ApplicationTest {
         });
     }
 
+    @Test
+    void hidingAnyTrackedWindowDestroysItsWindowScopedBeans() throws Exception {
+        Warmup warmup = Warmup.builder().registerShutdownHook(false).build();
+        FxLoader loader = new FxLoader(warmup, false);
+        AtomicInteger created = new AtomicInteger();
+        AtomicInteger closed = new AtomicInteger();
+        warmup.register("secondaryWindowBean", SecondaryWindowBean.class, () -> {
+            created.incrementAndGet();
+            return new SecondaryWindowBean(closed);
+        }, Scope.CUSTOM, UiScopes.WINDOW);
+
+        Stage[] holder = new Stage[1];
+        interact(() -> {
+            Stage stage = new Stage();
+            holder[0] = stage;
+            loader.withWindow(stage, () -> warmup.resolve(SecondaryWindowBean.class));
+            stage.show();
+        });
+
+        assertEquals(1, created.get(), "the window-scoped bean should be created once");
+        assertEquals(0, closed.get(), "hiding the window must not run before hide()");
+
+        interact(holder[0]::hide);
+
+        assertEquals(1, closed.get(),
+                "hiding a window tracked by the loader must destroy its window-scoped beans");
+
+        interact(() -> {
+            loader.closeAll();
+            holder[0].close();
+            warmup.shutdown();
+        });
+    }
+
+    static class SecondaryWindowBean implements AutoCloseable {
+
+        private final AtomicInteger closed;
+
+        SecondaryWindowBean(AtomicInteger closed) {
+            this.closed = closed;
+        }
+
+        @Override
+        public void close() {
+            closed.incrementAndGet();
+        }
+    }
+
     static class StartApp extends WarmupApplication {
 
         static final AtomicInteger CREATED = new AtomicInteger();
