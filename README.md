@@ -23,6 +23,7 @@ Warmup is the evolution of traditional DI frameworks, featuring:
 | [Scopes and Lifecycle](docs/scopes-and-lifecycle.md) | SINGLETON vs PROTOTYPE, lifecycle callbacks |
 | [GraalVM Native](docs/graalvm-native.md) | Native image compilation and configuration |
 | [Benchmarks](docs/benchmarks.md) | Performance benchmarks and comparison with Avaje Inject |
+| [JavaFX Integration](docs/javafx-integration.md) | `@FxController`, `FxView`, `@ViewScoped`/`@WindowScoped` UI scopes, and FXML/CSS hot-reload |
 
 ## Architecture
 
@@ -32,7 +33,8 @@ warmup-parent/
 │                         # Annotations package: io.github.yasmramos.warmup.annotations
 │                         # ASM JIT package: io.github.yasmramos.warmup.asm
 ├── warmup-processor      # Annotation processor for compile-time factory generation
-├── warmup-javafx         # Optional JavaFX integration (lazy controllers, hot-reload)
+├── warmup-javafx         # JavaFX integration (@FxController, FxLoader, UI scopes, hot-reload)
+├── warmup-javafx-demo    # Runnable JavaFX demo application
 └── warmup-benchmarks     # JMH benchmarks comparing vs Avaje Inject
 ```
 
@@ -107,6 +109,42 @@ public class Main {
     }
 }
 ```
+
+### JavaFX
+
+The `warmup-javafx` module wires JavaFX controllers into the container. Extend
+`WarmupApplication`, annotate controllers with `@FxController`, and load them as
+typed `FxView`s; `@ViewScoped` and `@WindowScoped` beans live for one view or
+one window, and FXML/CSS hot-reload is available in dev mode:
+
+```java
+public final class DemoApp extends WarmupApplication {
+    public static void main(String[] args) {
+        launch(args);
+    }
+
+    @Override
+    protected void onStart(Stage stage) throws Exception {
+        FxView<MainController> view = getFxLoader().loadView(MainController.class);
+        Scene scene = new Scene(view.root(), 640, 420);
+        getFxLoader().registerScene(scene);
+        registerSceneForHotReload(stage, view);
+        stage.setScene(scene);
+        stage.show();
+    }
+}
+
+@FxController(fxml = "/io/github/yasmramos/warmup/demo/main.fxml",
+              css = "/io/github/yasmramos/warmup/demo/demo.css")
+public class MainController {
+    @Inject
+    GreetingService greetingService; // injected by the generated factory
+}
+```
+
+See the [JavaFX Integration guide](docs/javafx-integration.md) for the full
+setup, and `warmup-javafx-demo` for a runnable example
+(`mvn -pl warmup-javafx-demo javafx:run`).
 
 ### Annotations
 
