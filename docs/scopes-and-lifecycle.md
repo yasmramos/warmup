@@ -1,10 +1,10 @@
 # Scopes and Lifecycle
 
-This document explains bean scopes (SINGLETON vs PROTOTYPE) and lifecycle callbacks (@PostConstruct, @PreDestroy) in Warmup.
+This document explains bean scopes (SINGLETON, PROTOTYPE and CUSTOM, including the JavaFX UI scopes) and lifecycle callbacks (@PostConstruct, @PreDestroy) in Warmup.
 
 ## Bean Scopes
 
-Warmup supports two bean scopes defined in `io.github.yasmramos.warmup.annotations.Bean.Scope`:
+Warmup supports three bean scopes defined in `io.github.yasmramos.warmup.annotations.Bean.Scope`:
 
 ### SINGLETON
 
@@ -88,14 +88,52 @@ assert handler1 != handler2;  // Different instances
 
 ### CUSTOM
 
-Reserved for future custom scope implementations. Currently not implemented.
+Used for named custom scopes backed by a `io.github.yasmramos.warmup.core.scope.ScopeHandler` implementation. `Scope.CUSTOM` (`io.github.yasmramos.warmup.annotations.Bean.Scope`) is paired with a scope name so the container delegates instance handling to the registered handler.
 
-```java
-@Bean(scope = Scope.CUSTOM)
-public class CustomScopedBean {
-    // Behavior undefined - reserved for future use
-}
-```
+In `warmup-javafx`, the annotation processor registers `@ViewScoped` and `@WindowScoped` beans with `Scope.CUSTOM` and the scope names defined in `io.github.yasmramos.warmup.javafx.UiScopes` (`"view"` and `"window"`), and `FxLoader` registers the matching `ViewScopeHandler` and `WindowScopeHandler` instances automatically. See [UI scopes (warmup-javafx)](#ui-scopes-warmup-javafx) below.
+
+## UI scopes (warmup-javafx)
+
+The `warmup-javafx` module provides two `Scope.CUSTOM` scopes named in `io.github.yasmramos.warmup.javafx.UiScopes`:
+
+- `UiScopes.VIEW` (`"view"`) — handled by `ViewScopeHandler`
+- `UiScopes.WINDOW` (`"window"`) — handled by `WindowScopeHandler`
+
+Beans annotated with `@ViewScoped` or `@WindowScoped` are registered by the annotation processor with `Scope.CUSTOM` and the matching scope name. `FxLoader` automatically registers `ViewScopeHandler` and `WindowScopeHandler` (both implementing `ScopeHandler`) in the container. Each scope stores its instances in a `ScopedBeanStore`, and each handler tracks active scopes per thread.
+
+| Scope | Lifetime | Creation trigger | Destruction trigger | Annotation |
+|-------|----------|------------------|---------------------|------------|
+| `view` (`UiScopes.VIEW`) | One loaded `FxView` instance | Created automatically by `FxLoader.loadView(...)` and activated on the thread running `FXMLLoader.load()` | `FxView.close()`, view hot-reload, or `FxLoader.closeAll()` | `@ViewScoped` |
+| `window` (`UiScopes.WINDOW`) | One JavaFX `Window` (e.g. `Stage`), shared by every view loaded for that window | Created on first use for a `Window`; active while views of that window load (including `WarmupApplication#onStart` for the primary stage), between `FxLoader#beginWindowScope(Window)` and `endWindowScope()`, and inside `FxLoader#withWindow(Window, Runnable)` | Window closed **or hidden** (`WindowEvent.WINDOW_HIDDEN`), `FxLoader#closeWindow(Window)`, or `FxLoader.closeAll()` | `@WindowScoped` |
+
+### `@ViewScoped`
+
+`@ViewScoped` (`io.github.yasmramos.warmup.javafx.ViewScoped`) binds a bean to a single loaded FXML view (`FxView`), with an optional `value()` bean name (defaults to the simple class name):
+
+- **Creation and sharing:** `FxLoader.loadView(...)` creates a fresh view scope and activates it on the thread running `FXMLLoader.load()`. All `@ViewScoped` beans resolved while that view loads (for example, injected into a controller or view model) share one instance within that view.
+- **Destruction:** The scope is destroyed when `FxView.close()` is called, when the view is hot-reloaded, or when `FxLoader.closeAll()` is called.
+
+### `@WindowScoped`
+
+`@WindowScoped` (`io.github.yasmramos.warmup.javafx.WindowScoped`) binds a bean to a JavaFX `Window` (such as a `Stage`), with an optional `value()` bean name (defaults to the simple class name):
+
+- **Activation and sharing:** All `@WindowScoped` beans resolved within the same `Window` share one instance across every view loaded for that window. `WarmupApplication` activates the primary stage's window scope around `WarmupApplication#onStart`; outside the initial view load, activate it with `FxLoader#beginWindowScope(Window)` / `endWindowScope()` or `FxLoader#withWindow(Window, Runnable)`.
+- **Destruction:** When `WindowScopeHandler` creates a scope for a `Window`, it registers a `WindowEvent.WINDOW_HIDDEN` handler on that window so the scope is destroyed when the window is closed **or hidden** (so secondary stages and dialogs do not leak their window-scoped beans). Window scopes are also destroyed by `FxLoader#closeWindow(Window)` and `FxLoader.closeAll()`.
+
+### Resolution outside an active scope
+
+Both handlers fail fast with `IllegalStateException` instead of silently creating a prototype:
+
+- **No active `VIEW` scope (`ViewScopeHandler`):** `"No active VIEW scope while resolving '<beanName>'. View-scoped beans can only be resolved while a view is being loaded (or by injecting them into a controller/view model)."`
+- **No active `WINDOW` scope (`WindowScopeHandler`):** `"No active WINDOW scope while resolving '<beanName>'. Load the view inside WarmupApplication#onStart, or wrap the resolution in FxLoader#withWindow(window, ...)."`
+
+`ScopedBeanStore` also throws `IllegalStateException` when resolving from a closed scope (`"Cannot resolve '<beanName>': this UI scope has already been closed"`) or when a bean factory returns `null` (`"Factory for bean '<beanName>' returned null; UI-scoped beans must not be null"`).
+
+### Destruction callbacks (`ScopedBeanStore`)
+
+`ScopedBeanStore` caches instances by bean name in creation order. On `ScopedBeanStore#close()`, instances are destroyed in reverse creation order: `@PreDestroy` methods (zero-parameter, non-`static`, non-synthetic, non-bridge; keeping only the most-derived declaration when overridden) run first. When a bean declares no `@PreDestroy` methods, `ScopedBeanStore` falls back to `AutoCloseable.close()`. Exceptions thrown during cleanup are logged and do not prevent other beans from being destroyed.
+
+For the full guide—including usage examples, hot-reload, and programmatic window-scope helpers—see [JavaFX Integration Guide](javafx-integration.md#ui-scopes-view-and-window).
 
 ## Lifecycle Callbacks
 
@@ -466,3 +504,4 @@ void testPrototypeNotDestroyed() {
 - [Annotations Reference](annotations.md) - Detailed annotation documentation
 - [Getting Started](getting-started.md) - Basic usage examples
 - [Architecture](architecture.md) - Overall system design
+- [JavaFX Integration Guide](javafx-integration.md) - Full `warmup-javafx` guide, including UI scopes and hot-reload
