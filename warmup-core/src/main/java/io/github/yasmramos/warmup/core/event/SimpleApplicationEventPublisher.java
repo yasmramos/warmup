@@ -1,25 +1,34 @@
 package io.github.yasmramos.warmup.core.event;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 
 /**
  * Simple implementation of {@link ApplicationEventPublisher}.
- * 
+ *
  * <p>Maintains a map of event type to list of listeners and dispatches events
  * either synchronously (default) or asynchronously when configured with an executor.</p>
+ *
+ * <p>Listener registration and publication are safe to call from multiple threads.
+ * Listener failures are logged and never propagated to the publisher's caller.</p>
+ *
+ * @since 1.0.0
  */
 public class SimpleApplicationEventPublisher implements ApplicationEventPublisher {
 
+    private static final System.Logger LOG =
+            System.getLogger(SimpleApplicationEventPublisher.class.getName());
+
     /**
      * Map of event type to list of listeners for that event type.
-     * Uses ConcurrentHashMap for thread-safe access during registration and publishing.
+     * Uses ConcurrentHashMap for thread-safe access during registration and publishing,
+     * and CopyOnWriteArrayList so a publish can iterate while another thread registers.
      */
     private final Map<Class<?>, List<Consumer<Object>>> listenersByType = new ConcurrentHashMap<>();
 
@@ -56,8 +65,8 @@ public class SimpleApplicationEventPublisher implements ApplicationEventPublishe
     public <T> void addListener(Class<T> eventType, Consumer<T> listener) {
         Objects.requireNonNull(eventType, "eventType must not be null");
         Objects.requireNonNull(listener, "listener must not be null");
-        
-        listenersByType.computeIfAbsent(eventType, k -> new ArrayList<>())
+
+        listenersByType.computeIfAbsent(eventType, k -> new CopyOnWriteArrayList<>())
             .add((Consumer<Object>) listener);
     }
 
@@ -91,33 +100,28 @@ public class SimpleApplicationEventPublisher implements ApplicationEventPublishe
             return;
         }
 
-        // Create a copy to avoid concurrent modification issues
-        List<Consumer<Object>> listenersToInvoke = new ArrayList<>(listeners);
-
         if (executor != null) {
-            // Asynchronous dispatch
-            for (Consumer<Object> listener : listenersToInvoke) {
-                executor.submit(() -> {
-                    try {
-                        listener.accept(event);
-                    } catch (Exception e) {
-                        // Log but don't propagate exceptions from listeners
-                        System.err.println("Error in event listener: " + e.getMessage());
-                        e.printStackTrace();
-                    }
-                });
-            }
-        } else {
-            // Synchronous dispatch
-            for (Consumer<Object> listener : listenersToInvoke) {
+            for (Consumer<Object> listener : listeners) {
                 try {
-                    listener.accept(event);
-                } catch (Exception e) {
-                    // Log but don't propagate exceptions from listeners
-                    System.err.println("Error in event listener: " + e.getMessage());
-                    e.printStackTrace();
+                    executor.submit(() -> invokeListener(listener, event, eventType));
+                } catch (RejectedExecutionException e) {
+                    LOG.log(System.Logger.Level.WARNING,
+                            "Event listener executor rejected event of type " + eventType.getName(), e);
                 }
             }
+        } else {
+            for (Consumer<Object> listener : listeners) {
+                invokeListener(listener, event, eventType);
+            }
+        }
+    }
+
+    private static void invokeListener(Consumer<Object> listener, Object event, Class<?> eventType) {
+        try {
+            listener.accept(event);
+        } catch (Exception e) {
+            LOG.log(System.Logger.Level.WARNING,
+                    "Event listener failed for event of type " + eventType.getName(), e);
         }
     }
 

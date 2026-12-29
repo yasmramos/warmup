@@ -2,6 +2,7 @@ package io.github.yasmramos.warmup.javafx;
 
 import io.github.yasmramos.warmup.core.scope.ScopeHandler;
 import javafx.stage.Window;
+import javafx.stage.WindowEvent;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -15,7 +16,8 @@ import java.util.function.Supplier;
  * <p>Each window owns one context. The {@link FxLoader} makes the context of
  * the window current while its views are loaded and while
  * {@link FxLoader#withWindow(Window, Runnable)} runs. Contexts are destroyed
- * when the window is closed.</p>
+ * when the window is closed or hidden, so windows created outside
+ * {@code WarmupApplication} do not leak their window-scoped beans.</p>
  */
 public final class WindowScopeHandler implements ScopeHandler {
 
@@ -23,13 +25,19 @@ public final class WindowScopeHandler implements ScopeHandler {
     private final ThreadLocal<Deque<ScopedBeanStore>> activeScopes = new ThreadLocal<>();
 
     /**
-     * Returns the context for the given window, creating it on first use.
+     * Returns the context for the given window, creating it on first use and
+     * binding its lifetime to the window: hiding the window destroys the
+     * context, so window-scoped beans are released even for windows that
+     * {@code WarmupApplication} does not track (secondary stages, dialogs).
      */
     ScopedBeanStore scopeFor(Window window) {
         if (window == null) {
             throw new IllegalArgumentException("window cannot be null");
         }
-        return scopes.computeIfAbsent(window, key -> new ScopedBeanStore());
+        return scopes.computeIfAbsent(window, key -> {
+            key.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> close(key));
+            return new ScopedBeanStore();
+        });
     }
 
     void activate(ScopedBeanStore scope) {
@@ -73,8 +81,26 @@ public final class WindowScopeHandler implements ScopeHandler {
      * Destroys the context of a window. Called when the window is hidden.
      */
     void close(Window window) {
+        if (window == null) {
+            return;
+        }
         ScopedBeanStore scope = scopes.remove(window);
         if (scope != null) {
+            deactivate(scope);
+            scope.close();
+        }
+    }
+
+    /**
+     * Removes a window context that was created but never populated, for
+     * example when a view load fails before resolving any window-scoped bean.
+     */
+    void removeIfEmpty(Window window) {
+        if (window == null) {
+            return;
+        }
+        ScopedBeanStore scope = scopes.get(window);
+        if (scope != null && scope.isEmpty() && scopes.remove(window, scope)) {
             deactivate(scope);
             scope.close();
         }
@@ -84,9 +110,15 @@ public final class WindowScopeHandler implements ScopeHandler {
      * Destroys every window context created by this handler.
      */
     void closeAll() {
+        Deque<ScopedBeanStore> stack = activeScopes.get();
+        if (stack != null) {
+            stack.clear();
+            activeScopes.remove();
+        }
         for (Window window : scopes.keySet()) {
             close(window);
         }
+        scopes.clear();
     }
 
     int scopeCount() {

@@ -7,19 +7,37 @@ import io.github.yasmramos.warmup.core.jit.CompilationException;
 import io.github.yasmramos.warmup.core.jit.CompilationStats;
 import io.github.yasmramos.warmup.core.jit.JITCompiler;
 import io.github.yasmramos.warmup.core.scope.Scope;
+import javafx.application.Platform;
 import javafx.scene.Parent;
+import javafx.scene.Scene;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.ResourceBundle;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import org.testfx.framework.junit5.ApplicationTest;
 
 class FxLoaderTest extends ApplicationTest {
+
+    private static final String TEST_CSS = "/io/github/yasmramos/warmup/javafx/test.css";
 
     private FxLoader fxLoader;
     private Warmup warmup;
@@ -111,6 +129,171 @@ class FxLoaderTest extends ApplicationTest {
     }
 
     @Test
+    void testLoadView_fromNonFxThread_timesOutInsteadOfHanging() throws Exception {
+        // Occupy the FX thread with a task that blocks until we release it, so a
+        // load dispatched from another thread can never run. Bound the wait so
+        // loadView fails with an IOException instead of blocking the caller.
+        CountDownLatch fxBusy = new CountDownLatch(1);
+        CountDownLatch releaseFx = new CountDownLatch(1);
+        Platform.runLater(() -> {
+            fxBusy.countDown();
+            try {
+                releaseFx.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        assertTrue(fxBusy.await(10, TimeUnit.SECONDS), "FX thread should pick up the blocking task");
+
+        fxLoader.setFxDispatchTimeoutSeconds(1);
+        warmup.register("testService", TestService.class, TestService::new, Scope.SINGLETON);
+        warmup.register("testControllerWithFxml", TestControllerWithFxml.class, () -> {
+            TestControllerWithFxml controller = new TestControllerWithFxml();
+            controller.service = warmup.resolve(TestService.class);
+            return controller;
+        }, Scope.PROTOTYPE);
+
+        try {
+            IOException timeout = assertThrows(IOException.class,
+                    () -> fxLoader.loadView(TestControllerWithFxml.class),
+                    "loadView from a non-FX thread must fail instead of hanging");
+            assertTrue(timeout.getMessage().contains("Timed out"),
+                    "Timeout message should explain the FX-thread wait: " + timeout.getMessage());
+        } finally {
+            releaseFx.countDown();
+        }
+    }
+
+    @Test
+    void testStopFileWatching_doesNotThrowNpe() throws Exception {
+        Path watchDir = Files.createTempDirectory("warmup-fx-watch");
+        try {
+            FxLoader loader = new FxLoader(warmup, true);
+            loader.startFileWatching(watchDir.toString());
+            loader.stopFileWatching();
+
+            // Race under test: stopFileWatching() nulls the watchService while
+            // the background loop has already passed the `watching` check, so
+            // its next `watchService.take()` would dereference null. Reproduce
+            // that exact state and run the loop; it must exit instead of NPE.
+            Field watchingField = FxLoader.class.getDeclaredField("watching");
+            watchingField.setAccessible(true);
+            watchingField.setBoolean(loader, true);
+
+            Method watchLoop = FxLoader.class.getDeclaredMethod("watchLoop");
+            watchLoop.setAccessible(true);
+
+            assertDoesNotThrow(() -> watchLoop.invoke(loader),
+                    "watchLoop must not NPE when the WatchService has been closed");
+        } finally {
+            Files.deleteIfExists(watchDir);
+        }
+    }
+
+    @Test
+    void testReloadController_preservesBundleAndClass() throws Exception {
+        warmup.register("testService", TestService.class, TestService::new, Scope.SINGLETON);
+        warmup.register("testControllerWithFxml", TestControllerWithFxml.class, () -> {
+            TestControllerWithFxml controller = new TestControllerWithFxml();
+            controller.service = warmup.resolve(TestService.class);
+            return controller;
+        }, Scope.PROTOTYPE);
+
+        // Initial load tracks the FXML under the controller#path key, carrying
+        // the controller class and the @FxController bundle.
+        FxView<TestControllerWithFxml> initial = fxLoader.loadView(TestControllerWithFxml.class);
+        ResourceBundle initialBundle = initial.resourceBundle();
+        assertNotNull(initialBundle, "Initial load must resolve the @FxController bundle");
+
+        // Reloading must reuse the tracked entry. Passing the tracking key as a
+        // raw path would instead create a second entry with a null controller
+        // class and no bundle, i.e. a reload against the wrong configuration.
+        Parent reloaded = fxLoader.reloadController(TestControllerWithFxml.class);
+
+        assertNotNull(reloaded, "reloadController must reload the tracked FXML");
+        assertNotSame(initial.root(), reloaded, "Reload must produce a new root");
+
+        Map<String, Object> tracked = trackedFxmlEntries();
+        assertEquals(1, tracked.size(),
+                "Reload must reuse the tracked entry instead of adding one keyed by path");
+
+        Object entry = tracked.values().iterator().next();
+        Field controllerField = entry.getClass().getDeclaredField("controllerClass");
+        controllerField.setAccessible(true);
+        assertEquals(TestControllerWithFxml.class, controllerField.get(entry),
+                "Reload must preserve the tracked controller class");
+
+        Field bundleField = entry.getClass().getDeclaredField("resourceBundle");
+        bundleField.setAccessible(true);
+        ResourceBundle reloadedBundle = (ResourceBundle) bundleField.get(entry);
+        assertNotNull(reloadedBundle, "Reload must preserve the resource bundle");
+        assertEquals(initialBundle.getBaseBundleName(), reloadedBundle.getBaseBundleName(),
+                "Reload must reuse the same bundle as the initial load");
+    }
+
+    private void registerTestController() {
+        warmup.register("testService", TestService.class, TestService::new, Scope.SINGLETON);
+        warmup.register("testControllerWithFxml", TestControllerWithFxml.class, () -> {
+            TestControllerWithFxml controller = new TestControllerWithFxml();
+            controller.service = warmup.resolve(TestService.class);
+            return controller;
+        }, Scope.PROTOTYPE);
+    }
+
+    private static String onlyStylesheet(Parent root) {
+        List<String> stylesheets = new ArrayList<>(root.getStylesheets());
+        assertEquals(1, stylesheets.size(), "Expected exactly one stylesheet: " + stylesheets);
+        return stylesheets.get(0);
+    }
+
+    private static void runOnFxAndWait(Runnable action) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        Platform.runLater(() -> {
+            try {
+                action.run();
+            } catch (Throwable t) {
+                failure.set(t);
+            } finally {
+                done.countDown();
+            }
+        });
+        assertTrue(done.await(10, TimeUnit.SECONDS), "The JavaFX thread did not run the task in time");
+        if (failure.get() != null) {
+            throw new AssertionError("Task failed on the JavaFX thread", failure.get());
+        }
+    }
+
+    private Map<String, Object> trackedFxmlEntries() throws Exception {
+        return trackedFxmlEntries(fxLoader);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> trackedFxmlEntries(FxLoader loader) throws Exception {
+        Field field = FxLoader.class.getDeclaredField("loadedFxmlMap");
+        field.setAccessible(true);
+        return (Map<String, Object>) field.get(loader);
+    }
+
+    private static boolean isWatching(FxLoader loader) throws Exception {
+        Field field = FxLoader.class.getDeclaredField("watching");
+        field.setAccessible(true);
+        return field.getBoolean(loader);
+    }
+
+    private static Object watchServiceOf(FxLoader loader) throws Exception {
+        Field field = FxLoader.class.getDeclaredField("watchService");
+        field.setAccessible(true);
+        return field.get(loader);
+    }
+
+    private static Object watchExecutorOf(FxLoader loader) throws Exception {
+        Field field = FxLoader.class.getDeclaredField("watchExecutor");
+        field.setAccessible(true);
+        return field.get(loader);
+    }
+
+    @Test
     void testRootReplacersAreScopedPerFxml() throws Exception {
         warmup.register("secondController", SecondController.class, SecondController::new, Scope.PROTOTYPE);
         warmup.register("testService", TestService.class, TestService::new, Scope.SINGLETON);
@@ -149,7 +332,34 @@ class FxLoaderTest extends ApplicationTest {
         fxLoader.loadController(TestControllerWithFxml.class);
         fxLoader.loadController(SecondController.class);
 
-        assertEquals(2, fxLoader.reloadAll().size(), "reloadAll() should reload each distinct FXML once");
+        assertEquals(2, fxLoader.reloadAll().size(), "reloadAll() should reload each tracked view once");
+    }
+
+    @Test
+    void reloadAll_sameFxmlByPathAndClass_reloadsBothViews() throws Exception {
+        warmup.register("testControllerWithFxml", TestControllerWithFxml.class,
+                TestControllerWithFxml::new, Scope.PROTOTYPE);
+        String path = TestControllerWithFxml.class.getAnnotation(FxController.class).fxml();
+        var byPath = fxLoader.loadView(path);
+        var byClass = fxLoader.loadView(TestControllerWithFxml.class);
+        Map<String, Object> originals = Map.copyOf(trackedFxmlEntries());
+        assertNotSame(byPath.controller(), byClass.controller());
+        assertNotSame(byPath.root(), byClass.root());
+
+        List<Parent> replacements = new ArrayList<>();
+        fxLoader.registerRootReplacer(path, replacements::add);
+
+        List<Parent> roots = fxLoader.reloadAll();
+
+        assertEquals(2, roots.size());
+        assertEquals(roots, replacements);
+        assertNotSame(roots.get(0), roots.get(1));
+        assertFalse(roots.contains(byPath.root()));
+        assertFalse(roots.contains(byClass.root()));
+
+        Map<String, Object> reloaded = trackedFxmlEntries();
+        assertEquals(originals.keySet(), reloaded.keySet());
+        originals.forEach((key, entry) -> assertNotSame(entry, reloaded.get(key), key));
     }
 
     @Test
@@ -397,6 +607,116 @@ class FxLoaderTest extends ApplicationTest {
     }
 
     @Test
+    void reloadCssAppliesAVersionedUrlToRegisteredScenes() throws Exception {
+        String baseUrl = fxLoader.loadCss(TEST_CSS);
+        assertNotNull(baseUrl, "The test stylesheet must resolve");
+        assertFalse(baseUrl.contains("warmupReload="),
+                "The first load must use the plain resource URL");
+
+        Scene[] holder = new Scene[1];
+        runOnFxAndWait(() -> {
+            Scene scene = new Scene(new javafx.scene.layout.StackPane());
+            scene.getStylesheets().add(baseUrl);
+            fxLoader.registerScene(scene);
+            holder[0] = scene;
+        });
+
+        fxLoader.reloadCss(TEST_CSS);
+        runOnFxAndWait(() -> {
+        });
+
+        List<String> afterFirstReload = new ArrayList<>(holder[0].getStylesheets());
+        assertEquals(1, afterFirstReload.size(),
+                "The previous stylesheet URL must be replaced, not kept: " + afterFirstReload);
+        assertTrue(afterFirstReload.get(0).contains("warmupReload=1"),
+                "Reloaded stylesheets need a cache-busting version: " + afterFirstReload.get(0));
+
+        fxLoader.reloadCss(TEST_CSS);
+        runOnFxAndWait(() -> {
+        });
+
+        List<String> afterSecondReload = new ArrayList<>(holder[0].getStylesheets());
+        assertEquals(1, afterSecondReload.size(),
+                "Every reload must leave a single stylesheet URL: " + afterSecondReload);
+        assertTrue(afterSecondReload.get(0).contains("warmupReload=2"),
+                "Each reload must use a new version: " + afterSecondReload.get(0));
+    }
+
+    @Test
+    void reloadCssRefreshesRootStylesheetsDeclaredOnTheController() throws Exception {
+        registerTestController();
+
+        FxView<TestControllerWithFxml> view = fxLoader.loadView(TestControllerWithFxml.class);
+        String initialUrl = onlyStylesheet(view.root());
+        assertTrue(initialUrl.endsWith("test.css"),
+                "@FxController(css = ...) must be applied to the root: " + initialUrl);
+
+        fxLoader.reloadCss(TEST_CSS);
+        runOnFxAndWait(() -> {
+        });
+
+        String reloadedUrl = onlyStylesheet(view.root());
+        assertNotEquals(initialUrl, reloadedUrl,
+                "A CSS reload must refresh roots that received the stylesheet");
+        assertTrue(reloadedUrl.contains("warmupReload="),
+                "Reloaded root stylesheets need a cache-busting version: " + reloadedUrl);
+        view.close();
+    }
+
+    @Test
+    void closingAViewStopsRefreshingItsStylesheets() throws Exception {
+        registerTestController();
+
+        FxView<TestControllerWithFxml> view = fxLoader.loadView(TestControllerWithFxml.class);
+        view.close();
+        String beforeReload = onlyStylesheet(view.root());
+
+        fxLoader.reloadCss(TEST_CSS);
+        runOnFxAndWait(() -> {
+        });
+
+        assertEquals(beforeReload, onlyStylesheet(view.root()),
+                "A closed view must not be touched by later CSS reloads");
+    }
+
+    @Test
+    void rootReplacersRunOnTheFxThreadWhenReloadComesFromAnotherThread() throws Exception {
+        assumeFalse(Platform.isFxApplicationThread(),
+                "This test needs a non-FX test thread to exercise the dispatch path");
+
+        registerTestController();
+        fxLoader.loadView(TestControllerWithFxml.class);
+
+        CountDownLatch notified = new CountDownLatch(1);
+        AtomicBoolean onFxThread = new AtomicBoolean();
+        fxLoader.setSceneRootReplacer(root -> {
+            onFxThread.set(Platform.isFxApplicationThread());
+            notified.countDown();
+        });
+
+        fxLoader.reloadController(TestControllerWithFxml.class);
+
+        assertTrue(notified.await(10, TimeUnit.SECONDS),
+                "Root replacers must be notified after a reload");
+        assertTrue(onFxThread.get(),
+                "Root replacers mutate the scene graph and must run on the FX thread");
+    }
+
+    @Test
+    void startFileWatchingIsIgnoredOutsideDevelopmentMode() throws Exception {
+        Path watchDir = Files.createTempDirectory("warmup-fx-nodev");
+        try {
+            FxLoader loader = new FxLoader(warmup, false);
+            loader.startFileWatching(watchDir.toString());
+
+            assertFalse(isWatching(loader), "Watching must stay off outside development mode");
+            assertNull(watchServiceOf(loader), "No WatchService must be created outside development mode");
+        } finally {
+            Files.deleteIfExists(watchDir);
+        }
+    }
+
+    @Test
     void testStylesheetReplacerCallback() throws Exception {
         // Track callback invocations
         final java.util.List<String>[] capturedUrls = new java.util.List[1];
@@ -407,6 +727,150 @@ class FxLoaderTest extends ApplicationTest {
 
         // Callback should not be invoked for non-existent CSS
         assertNull(capturedUrls[0]);
+    }
+
+    @Test
+    void computeBeanNameUsesProcessorSimpleClassName() {
+        assertEquals("TestControllerWithFxml", fxLoader.computeBeanName(TestControllerWithFxml.class));
+    }
+
+    @Test
+    void reloadControllerLoadsUntrackedController() throws Exception {
+        warmup.register("testService", TestService.class, TestService::new, Scope.SINGLETON);
+        warmup.register("testControllerWithFxml", TestControllerWithFxml.class, () -> {
+            TestControllerWithFxml controller = new TestControllerWithFxml();
+            controller.service = warmup.resolve(TestService.class);
+            return controller;
+        }, Scope.PROTOTYPE);
+
+        Parent root = fxLoader.reloadController(TestControllerWithFxml.class);
+
+        assertNotNull(root, "reloadController must load a controller that was not loaded yet");
+        assertEquals(1, trackedFxmlEntries().size(),
+                "the newly loaded controller must be tracked for future reloads");
+    }
+
+    @Test
+    void closingViewRemovesItsHotReloadTrackingEntry() throws Exception {
+        warmup.register("testService", TestService.class, TestService::new, Scope.SINGLETON);
+        warmup.register("testControllerWithFxml", TestControllerWithFxml.class, () -> {
+            TestControllerWithFxml controller = new TestControllerWithFxml();
+            controller.service = warmup.resolve(TestService.class);
+            return controller;
+        }, Scope.PROTOTYPE);
+
+        FxView<TestControllerWithFxml> view = fxLoader.loadView(TestControllerWithFxml.class);
+        assertEquals(1, trackedFxmlEntries().size());
+
+        view.close();
+
+        assertTrue(trackedFxmlEntries().isEmpty(),
+                "Closing a view must stop tracking its FXML for hot reload");
+    }
+
+    @Test
+    void closeAllClearsStateAndStopsFileWatching() throws Exception {
+        Path watchDir = Files.createTempDirectory("warmup-fx-closeall");
+        FxLoader loader = new FxLoader(warmup, true);
+        try {
+            warmup.register("testService", TestService.class, TestService::new, Scope.SINGLETON);
+            warmup.register("testControllerWithFxml", TestControllerWithFxml.class, () -> {
+                TestControllerWithFxml controller = new TestControllerWithFxml();
+                controller.service = warmup.resolve(TestService.class);
+                return controller;
+            }, Scope.PROTOTYPE);
+
+            loader.startFileWatching(watchDir.toString());
+            assertTrue(isWatching(loader), "watching should start");
+
+            loader.loadView(TestControllerWithFxml.class);
+            assertFalse(trackedFxmlEntries(loader).isEmpty(), "view should be tracked");
+
+            loader.closeAll();
+
+            assertFalse(isWatching(loader), "closeAll must stop file watching");
+            assertNull(watchServiceOf(loader), "WatchService should be closed");
+            assertNull(watchExecutorOf(loader), "watch executor should be shut down");
+            assertTrue(trackedFxmlEntries(loader).isEmpty(), "tracked FXML entries should be cleared");
+        } finally {
+            loader.closeAll();
+            Files.deleteIfExists(watchDir);
+        }
+    }
+
+    @Test
+    void closeWindowNullIsNoOp() {
+        assertDoesNotThrow(() -> fxLoader.closeWindow(null));
+    }
+
+    @Test
+    void loadCssNullThrows() {
+        assertThrows(NullPointerException.class, () -> fxLoader.loadCss(null));
+    }
+
+    @Test
+    void loadViewNullPathThrows() {
+        assertThrows(NullPointerException.class, () -> fxLoader.loadView((String) null));
+    }
+
+    @Test
+    void reloadFxmlNullPathThrows() {
+        assertThrows(NullPointerException.class, () -> fxLoader.reloadFxml(null));
+    }
+
+    @Test
+    void constructorRejectsNullWarmup() {
+        assertThrows(NullPointerException.class, () -> new FxLoader(null));
+    }
+
+    @Test
+    void loadViewFallsBackToContextClassLoader() throws Exception {
+        Path dir = Files.createTempDirectory("warmup-fx-context");
+        Path fxml = dir.resolve("context-only.fxml");
+        Files.writeString(fxml, """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <?import javafx.scene.layout.VBox?>
+                <VBox xmlns:fx="http://javafx.com/fxml/1"
+                      fx:controller="io.github.yasmramos.warmup.javafx.FxLoaderTest$TestControllerWithFxml"/>
+                """);
+        warmup.register("testService", TestService.class, TestService::new, Scope.SINGLETON);
+        warmup.register("testControllerWithFxml", TestControllerWithFxml.class, () -> {
+            TestControllerWithFxml controller = new TestControllerWithFxml();
+            controller.service = warmup.resolve(TestService.class);
+            return controller;
+        }, Scope.PROTOTYPE);
+
+        ClassLoader original = Thread.currentThread().getContextClassLoader();
+        try (URLClassLoader contextLoader = new URLClassLoader(
+                new java.net.URL[]{dir.toUri().toURL()}, original)) {
+            Thread.currentThread().setContextClassLoader(contextLoader);
+            FxView<?> view = fxLoader.loadView("/context-only.fxml");
+            assertNotNull(view.root());
+            view.close();
+        } finally {
+            Thread.currentThread().setContextClassLoader(original);
+            Files.deleteIfExists(fxml);
+            Files.deleteIfExists(dir);
+        }
+    }
+
+    @Test
+    void reloadControllerReloadsProcessorNamedSingletonBean() throws Exception {
+        SingletonController.CREATED.set(0);
+        warmup.register("SingletonController", SingletonController.class,
+                SingletonController::new, Scope.SINGLETON);
+
+        FxView<SingletonController> initial = fxLoader.loadView(SingletonController.class);
+        SingletonController first = initial.controller();
+        assertEquals(1, SingletonController.CREATED.get());
+
+        fxLoader.reloadController(SingletonController.class);
+
+        SingletonController second = warmup.resolve(SingletonController.class);
+        assertNotSame(first, second,
+                "reloadController must evict the singleton registered under the processor bean name");
+        assertEquals(2, SingletonController.CREATED.get());
+        initial.close();
     }
 
     public static class TestService {
@@ -452,6 +916,19 @@ class FxLoaderTest extends ApplicationTest {
     @FxController(fxml = "/io/github/yasmramos/warmup/javafx/test2.fxml")
     public static class SecondController {
         // Used to verify that hot-reload tracking is scoped per FXML
+    }
+
+    @FxController(fxml = "/io/github/yasmramos/warmup/javafx/singleton-controller.fxml",
+            scope = Scope.SINGLETON)
+    public static class SingletonController {
+
+        static final AtomicInteger CREATED = new AtomicInteger();
+
+        public final int instanceId;
+
+        public SingletonController() {
+            this.instanceId = CREATED.incrementAndGet();
+        }
     }
 
     @FxController(fxml = "")

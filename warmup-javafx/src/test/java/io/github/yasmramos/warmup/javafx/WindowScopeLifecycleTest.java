@@ -23,6 +23,8 @@ class WindowScopeLifecycleTest extends ApplicationTest {
 
     @Test
     void onStartRunsOnFxThreadAndSharesWindowScope() throws Exception {
+        StartApp.CREATED.set(0);
+        StartApp.CLOSED.set(0);
         StartApp app = new StartApp();
         app.init();
 
@@ -54,9 +56,95 @@ class WindowScopeLifecycleTest extends ApplicationTest {
         });
     }
 
+    @Test
+    void hidingStageDestroysWindowScopedBeans() throws Exception {
+        StartApp.CREATED.set(0);
+        StartApp.CLOSED.set(0);
+        StartApp app = new StartApp();
+        app.init();
+
+        Stage[] holder = new Stage[1];
+        interact(() -> {
+            holder[0] = new Stage();
+            try {
+                app.start(holder[0]);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            holder[0].show();
+        });
+        Stage stage = holder[0];
+
+        assertEquals(1, StartApp.CREATED.get());
+        assertEquals(0, StartApp.CLOSED.get(), "hiding the stage must not run before hide()");
+
+        interact(stage::hide);
+
+        assertEquals(1, StartApp.CLOSED.get(),
+                "hiding the primary stage must destroy its window-scoped beans");
+
+        interact(() -> {
+            try {
+                app.stop();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            stage.close();
+        });
+    }
+
+    @Test
+    void hidingAnyTrackedWindowDestroysItsWindowScopedBeans() throws Exception {
+        Warmup warmup = Warmup.builder().registerShutdownHook(false).build();
+        FxLoader loader = new FxLoader(warmup, false);
+        AtomicInteger created = new AtomicInteger();
+        AtomicInteger closed = new AtomicInteger();
+        warmup.register("secondaryWindowBean", SecondaryWindowBean.class, () -> {
+            created.incrementAndGet();
+            return new SecondaryWindowBean(closed);
+        }, Scope.CUSTOM, UiScopes.WINDOW);
+
+        Stage[] holder = new Stage[1];
+        interact(() -> {
+            Stage stage = new Stage();
+            holder[0] = stage;
+            loader.withWindow(stage, () -> warmup.resolve(SecondaryWindowBean.class));
+            stage.show();
+        });
+
+        assertEquals(1, created.get(), "the window-scoped bean should be created once");
+        assertEquals(0, closed.get(), "hiding the window must not run before hide()");
+
+        interact(holder[0]::hide);
+
+        assertEquals(1, closed.get(),
+                "hiding a window tracked by the loader must destroy its window-scoped beans");
+
+        interact(() -> {
+            loader.closeAll();
+            holder[0].close();
+            warmup.shutdown();
+        });
+    }
+
+    static class SecondaryWindowBean implements AutoCloseable {
+
+        private final AtomicInteger closed;
+
+        SecondaryWindowBean(AtomicInteger closed) {
+            this.closed = closed;
+        }
+
+        @Override
+        public void close() {
+            closed.incrementAndGet();
+        }
+    }
+
     static class StartApp extends WarmupApplication {
 
         static final AtomicInteger CREATED = new AtomicInteger();
+        static final AtomicInteger CLOSED = new AtomicInteger();
         static final AtomicReference<WindowScopedBean> FIRST = new AtomicReference<>();
         static final AtomicReference<WindowScopedBean> SECOND = new AtomicReference<>();
 
@@ -80,6 +168,11 @@ class WindowScopeLifecycleTest extends ApplicationTest {
         }
     }
 
-    public static class WindowScopedBean {
+    public static class WindowScopedBean implements AutoCloseable {
+
+        @Override
+        public void close() {
+            StartApp.CLOSED.incrementAndGet();
+        }
     }
 }
