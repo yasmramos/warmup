@@ -263,6 +263,8 @@ as is.
 | `@ViewScoped` | `view` | One `FxView` instance. Destroyed when the view is closed or hot-reloaded. | Beans resolved while a view is loading (e.g. in a controller constructor) share the same instance within that view. |
 | `@WindowScoped` | `window` | One JavaFX `Window` (e.g. `Stage`). Shared by every view loaded for that window. | Must be resolved while the window scope is active. |
 
+See [Scopes and Lifecycle](scopes-and-lifecycle.md#ui-scopes-warmup-javafx) for how these custom scopes fit into Warmup's scope and lifecycle model.
+
 ### Usage
 
 ```java
