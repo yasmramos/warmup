@@ -4,9 +4,9 @@
 > (Claude, Copilot, Cursor, Aider, etc.) working on Warmup. Read it in full before touching
 > code. If something is not here, ask before improvising.
 >
-> **Last updated**: 2026-12-07
+> **Last updated**: 2026-12-29
 > **Project version**: 1.0.0-SNAPSHOT
-> **Current branch**: `develop`
+> **Current branch**: `main`
 >
 > **Language**: everything committed or published is written in **English** (see §1.1).
 
@@ -49,13 +49,12 @@
 ## 2. Git workflow and commits
 
 ### 2.1. Branch strategy
-- **`develop`**: integration branch. Everything is merged here first.
-- **`main`**: releases only (merge from `develop`).
-- **Feature branches**: `feature/<scope>-<short-desc>` cut from `develop`.
+- **`main`**: the only long-lived branch. Everything is merged here; `develop` was merged into `main` and deleted.
+- **Feature branches**: `feature/<scope>-<short-desc>` cut from `main`.
   - Example: `feature/container-fix-classvalue-invalidation`.
 - **Bugfix branches**: `fix/<scope>-<short-desc>`.
   - Example: `fix/processor-registrar-collision`.
-- **Hotfix branches**: `hotfix/<scope>-<short-desc>` (from `main`, merge to `main` and `develop`).
+- **Hotfix branches**: `hotfix/<scope>-<short-desc>` cut from `main`.
 - **Docs branches**: `docs/<short-desc>`.
 - **Refactor branches**: `refactor/<scope>-<short-desc>`.
 
@@ -124,7 +123,7 @@ WIP ← do not use WIP, use a draft PR
 - [ ] No known P0 bugs reintroduced (see §7)
 - [ ] If public API is touched, it has been discussed with the human
 ```
-- **Merge**: squash & merge to `develop` (clean history).
+- **Merge**: squash & merge to `main` (clean history).
 - **Delete branch**: yes, after merge.
 
 3. Project context
@@ -683,14 +682,14 @@ native-image -cp target/warmup-core-1.0.0-SNAPSHOT.jar \
 
 12.6. Git
 ```bash
-git checkout develop
-git pull origin develop
+git checkout main
+git pull origin main
 git checkout -b feature/container-fix-classvalue-invalidation
 # ... changes ...
 git add .
 git commit -m "fix(core): invalidate ClassValue when register() is called post-startup"
 git push origin feature/container-fix-classvalue-invalidation
-# ... PR to develop ...
+# ... PR to main ...
 ```
 
 13. References
@@ -738,7 +737,7 @@ git push origin feature/container-fix-classvalue-invalidation
 
 14. Current status and next steps
 
-    Status: Warmup is at 1.0.0-SNAPSHOT on `develop`.
+    Status: Warmup is at 1.0.0-SNAPSHOT on `main`.
 
     Completed:
     - Phase 1: 12 P0 bugs with regression tests in `integration/p0/`.
