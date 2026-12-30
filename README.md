@@ -24,6 +24,7 @@ Warmup is the evolution of traditional DI frameworks, featuring:
 | [GraalVM Native](docs/graalvm-native.md) | Native image compilation and configuration |
 | [Benchmarks](docs/benchmarks.md) | Performance benchmarks and comparison with Avaje Inject |
 | [JavaFX Integration](docs/javafx-integration.md) | `@FxController`, `FxView`, `@ViewScoped`/`@WindowScoped` UI scopes, and FXML/CSS hot-reload |
+| [Contributing](CONTRIBUTING.md) | Claiming an issue, branch and commit conventions, build commands and PR checklist |
 
 ## Architecture
 
