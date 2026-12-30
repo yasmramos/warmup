@@ -47,6 +47,16 @@ public class AsmJITCompiler implements JITCompiler {
 
     @Override
     public <T> CompiledFactory<T> compile(Class<T> beanClass, Class<?>... dependencyClasses) throws CompilationException {
+        // The generated factory hard-codes `new BeanType(dep0, dep1, ...)`, so it is
+        // only valid when the class declares a constructor with exactly these parameter
+        // types. Definitions registered without constructor metadata produce an empty
+        // dependency list, and a no-arg factory for such a class fails with
+        // NoSuchMethodError on first use, so report "no factory" and let the caller
+        // fall back to reflection.
+        if (!hasMatchingConstructor(beanClass, dependencyClasses)) {
+            return null;
+        }
+
         // Use computeIfAbsent to ensure thread-safe compilation without redundant work
         @SuppressWarnings("unchecked")
         CompiledFactory<T> factory = (CompiledFactory<T>) factoryCache.computeIfAbsent(beanClass, bc -> {
@@ -84,6 +94,28 @@ public class AsmJITCompiler implements JITCompiler {
         });
 
         return factory;
+    }
+
+    /**
+     * Checks whether the bean declares a constructor whose parameter types match the
+     * dependency list exactly, which is what the generated factory invokes.
+     *
+     * @param beanClass the bean class
+     * @param dependencyClasses the dependency types, in injection order
+     * @return {@code true} when the generated {@code new BeanType(...)} can be linked
+     */
+    private static boolean hasMatchingConstructor(Class<?> beanClass, Class<?>[] dependencyClasses) {
+        int modifiers = beanClass.getModifiers();
+        if (beanClass.isInterface() || beanClass.isArray() || beanClass.isPrimitive()
+                || java.lang.reflect.Modifier.isAbstract(modifiers)) {
+            return false;
+        }
+        for (java.lang.reflect.Constructor<?> constructor : beanClass.getDeclaredConstructors()) {
+            if (Arrays.equals(constructor.getParameterTypes(), dependencyClasses)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
