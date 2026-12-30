@@ -1812,11 +1812,13 @@ public class Container implements HotReloadCapable, AutoCloseable {
      * <ol>
      * <li>Evicts the cached singleton instance and applies destroy
      * callbacks</li>
-     * <li>Removes entries from {@code compileTimeFactories} and
-     * {@code jitFactoryCache}</li>
+     * <li>Removes the JIT factory from {@code jitFactoryCache}; factories that
+     * came from outside the JIT compiler (explicit supplier registration or a
+     * compile-time generated factory) are kept because they cannot be
+     * recompiled at runtime</li>
      * <li>Unloads the previous ASM factory via
      * {@code jitCompiler.unloadFactory()}</li>
-     * <li>Triggers background recompilation</li>
+     * <li>Triggers background recompilation when the factory was JIT-compiled</li>
      * </ol>
      *
      * <p>
@@ -1852,9 +1854,16 @@ public class Container implements HotReloadCapable, AutoCloseable {
             resolvedDef.setCachedInstance(null);
         }
 
-        // Step 2: Remove from unified factory cache and tracking set
-        factoryCache.remove(name);
-        compileTimeFactoryNames.remove(name);
+        // Step 2: Remove from unified factory cache and tracking set. A factory that
+        // came from outside the JIT compiler (explicit supplier registration or a
+        // compile-time generated factory) cannot be recompiled at runtime, so it must
+        // be kept: dropping it would let the background compiler replace it with one
+        // built from the definition metadata.
+        boolean recompilable = !compileTimeFactoryNames.contains(name);
+        if (recompilable) {
+            factoryCache.remove(name);
+            compileTimeFactoryNames.remove(name);
+        }
 
         // Also remove from pending warmup set if present - reload takes precedence
         pendingWarmupBeans.remove(name);
@@ -1869,7 +1878,9 @@ public class Container implements HotReloadCapable, AutoCloseable {
         jitCompiler.unloadFactory(definition.type());
 
         // Step 4: Trigger background recompilation immediately (not lazy)
-        triggerBackgroundWarmup(definition);
+        if (recompilable) {
+            triggerBackgroundWarmup(definition);
+        }
 
         return true;
     }
@@ -2762,7 +2773,21 @@ public class Container implements HotReloadCapable, AutoCloseable {
             }
 
             if (args.length == 0) {
-                // No dependencies: use no-arg constructor
+                // No dependency metadata: prefer the no-arg constructor, and otherwise
+                // infer the single declared constructor, resolving its parameters by
+                // type. Without this, beans registered without constructor metadata
+                // could never be created when their class takes constructor arguments.
+                Constructor<?>[] constructors = definition.type().getDeclaredConstructors();
+                if (constructors.length == 1 && constructors[0].getParameterCount() > 0) {
+                    Constructor<?> inferred = constructors[0];
+                    Class<?>[] parameterTypes = inferred.getParameterTypes();
+                    Object[] inferredArgs = new Object[parameterTypes.length];
+                    for (int i = 0; i < parameterTypes.length; i++) {
+                        inferredArgs[i] = resolve(parameterTypes[i]);
+                    }
+                    inferred.setAccessible(true);
+                    return (T) inferred.newInstance(inferredArgs);
+                }
                 return definition.type().getDeclaredConstructor().newInstance();
             } else {
                 // Has dependencies: find constructor matching dependency types
@@ -2860,6 +2885,12 @@ public class Container implements HotReloadCapable, AutoCloseable {
             synchronized (this) {
                 if (registry.getResolvedOrNull(beanName) != resolvedDef) {
                     return; // Replaced or removed while locking
+                }
+                // A factory registered while this compilation was running (compile-time
+                // generated or an explicit supplier/registerFactory call) is authoritative:
+                // publishing the background result here would silently bypass it.
+                if (resolvedDef.isCompileTime() || compileTimeFactoryNames.contains(beanName)) {
+                    return;
                 }
                 factoryCache.put(beanName, factory);
                 ((ResolvedBeanDefinition<Object>) resolvedDef)

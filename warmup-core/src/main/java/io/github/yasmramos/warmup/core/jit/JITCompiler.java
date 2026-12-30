@@ -17,7 +17,9 @@ public interface JITCompiler {
      * @param <T> the bean type
      * @param beanClass the class to create a factory for
      * @param dependencyClasses array of dependency classes (in injection order)
-     * @return compiled factory instance
+     * @return compiled factory instance, or {@code null} when the class declares no
+     *         constructor matching {@code dependencyClasses} exactly (the caller must
+     *         fall back to reflection)
      * @throws CompilationException if bytecode generation fails
      */
     <T> CompiledFactory<T> compile(Class<T> beanClass, Class<?>... dependencyClasses)

@@ -205,6 +205,23 @@ class AsmJITCompilerTest {
         assertEquals("created", finalBean.getStatus());
     }
 
+    @Test
+    void compile_withoutMatchingConstructor_returnsNull() throws CompilationException {
+        CompiledFactory<ConstructorOnlyBean> factory = compiler.compile(ConstructorOnlyBean.class);
+
+        assertNull(factory, "A factory must not be generated when no constructor matches the dependency list");
+        assertFalse(compiler.hasCompiledFactory(ConstructorOnlyBean.class),
+                "A rejected compilation must not be cached");
+    }
+
+    @Test
+    void compile_withMatchingConstructor_createsInstance() throws CompilationException {
+        CompiledFactory<ConstructorOnlyBean> factory = compiler.compile(ConstructorOnlyBean.class, String.class);
+
+        assertNotNull(factory);
+        assertNotNull(factory.create("value"));
+    }
+
     public static class SimpleBean {
         private final String status = "created";
 
@@ -225,6 +242,18 @@ class AsmJITCompilerTest {
 
         public SimpleBean getDependency() {
             return dependency;
+        }
+    }
+
+    public static class ConstructorOnlyBean {
+        private final String value;
+
+        public ConstructorOnlyBean(String value) {
+            this.value = value;
+        }
+
+        public String getValue() {
+            return value;
         }
     }
 }
