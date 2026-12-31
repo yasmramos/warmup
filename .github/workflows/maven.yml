@@ -43,3 +43,36 @@ jobs:
       continue-on-error: true
       with:
         directory: .
+
+  native:
+    # Proves the framework survives GraalVM: compile-time beans must be created
+    # with no reflection and no JIT, and the image must start.
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up GraalVM
+      uses: graalvm/setup-graalvm@v1
+      with:
+        java-version: '21'
+        distribution: 'graalvm'
+        github-token: ${{ secrets.GITHUB_TOKEN }}
+        cache: maven
+
+    # native-image links the image against zlib.
+    - name: Install zlib headers
+      run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+
+    - name: Build core modules
+      run: mvn -B -DskipTests install -pl warmup-core,warmup-processor -am
+
+    - name: Build the example as a native image
+      run: mvn -B -Pnative -pl warmup-examples package -DskipTests
+
+    - name: Run the native image
+      run: |
+        output=$(warmup-examples/target/hello-world Ada)
+        echo "$output"
+        echo "$output" | grep -q "Hello, Ada! (injected by Warmup)" \
+          || { echo "unexpected output from the native image"; exit 1; }

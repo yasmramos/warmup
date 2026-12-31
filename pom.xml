@@ -18,6 +18,7 @@
         <module>warmup-javafx</module>
         <module>warmup-javafx-demo</module>
         <module>warmup-benchmarks</module>
+        <module>warmup-examples</module>
     </modules>
 
     <properties>
