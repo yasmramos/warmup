@@ -35,12 +35,21 @@ import java.util.concurrent.TimeUnit;
  *       (no per-iteration metrics printing with metrics disabled).</li>
  * </ul>
  *
+ * <p>Measured ladder for a cached singleton (JDK 21, {@code -f 1 -wi 3 -i 5 -r 1s},
+ * 2026-12-31): {@code javaDirectInstantiation} 1.26 ns, {@code warmupCompiledFactoryCreate}
+ * 1.46 ns, {@code warmupSingletonResolveIndexed} 1.69 ns, {@code warmupSingletonResolveViaHandle}
+ * 2.13 ns, {@code warmupSingletonResolve} 3.99 ns, {@code warmupPrototypeResolveWithOneDependency}
+ * 20.2 ns. The gap between the indexed and the type-based path is the {@code ClassValue}
+ * lookup, so the type-based path is at its floor: there is nothing left to win there.</p>
+ *
  * <p>Scenarios measured:</p>
  * <ul>
  *   <li>{@code javaDirectInstantiation}: Baseline - pure Java instantiation (no container overhead)</li>
  *   <li>{@code warmupSingletonResolve}: Warmup JIT-compiled singleton resolution via public facade API</li>
  *   <li>{@code warmupPrototypeResolve}: Warmup prototype bean creation via public facade API</li>
  *   <li>{@code warmupPrototypeResolveWithOneDependency}: Prototype with 1 dependency (measures DI cost)</li>
+ *   <li>{@code warmupSingletonResolveIndexed}: Same singleton through {@code resolveByIndex(int)}</li>
+ *   <li>{@code warmupSingletonResolveViaHandle}: Same singleton through a pre-captured {@code BeanHandle}</li>
  *   <li>{@code warmupPrototypeResolveWithFiveDependencies}: Prototype with 5 distinct dependencies (scalability)</li>
  *   <li>{@code warmupSingletonResolveIndexed}: <strong>Internal API</strong> - integer-indexed resolution (not comparable with Avaje)</li>
  *   <li>{@code warmupSingletonResolveViaHandle}: Pre-captured BeanHandle fast path</li>
