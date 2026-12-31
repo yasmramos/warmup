@@ -1,5 +1,6 @@
 package io.github.yasmramos.warmup.core.registry;
 
+import io.github.yasmramos.warmup.core.annotation.Internal;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -9,6 +10,7 @@ import java.util.function.Supplier;
  * Thread-safe bean registry with O(1) lookup using ConcurrentHashMap.
  * Supports singleton caching and prototype factory storage.
  */
+@Internal
 public interface BeanRegistry {
     
     /**

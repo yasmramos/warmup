@@ -1,5 +1,6 @@
 package io.github.yasmramos.warmup.asm.loader;
 
+import io.github.yasmramos.warmup.core.annotation.Internal;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -11,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * - Isolation: Each container can use its own ClassLoader for bean isolation
  * - Unloading: Classes are only unloaded when ClassLoader is dereferenced (JVM behavior)
  */
+@Internal
 public class WarmupClassLoader extends ClassLoader {
     
     private final ConcurrentHashMap<String, Class<?>> loadedClasses = new ConcurrentHashMap<>();

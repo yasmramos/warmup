@@ -1,5 +1,6 @@
 package io.github.yasmramos.warmup.logging;
 
+import io.github.yasmramos.warmup.core.annotation.Internal;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.time.Instant;
@@ -8,6 +9,7 @@ import java.util.logging.Formatter;
 import java.util.logging.LogRecord;
 import java.time.ZoneId;
 
+@Internal
 public class SLF4JStyleFormatter extends Formatter {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS").withZone(ZoneId.systemDefault());

@@ -1,5 +1,6 @@
 package io.github.yasmramos.warmup.logging;
 
+import io.github.yasmramos.warmup.core.annotation.Internal;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.util.logging.ConsoleHandler;
@@ -8,6 +9,7 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+@Internal
 public class LoggingSetup {
 
     public LoggingSetup() {

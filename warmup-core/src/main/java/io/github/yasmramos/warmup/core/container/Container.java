@@ -27,6 +27,7 @@ import io.github.yasmramos.warmup.core.registry.OptionalDependency;
 import io.github.yasmramos.warmup.core.registry.ResolvedBeanDefinition;
 import io.github.yasmramos.warmup.core.registry.TypedValueDependency;
 import io.github.yasmramos.warmup.core.registry.ValueDependency;
+import io.github.yasmramos.warmup.core.annotation.Internal;
 import io.github.yasmramos.warmup.core.scope.Scope;
 import io.github.yasmramos.warmup.core.scope.ScopeHandler;
 
@@ -319,6 +320,7 @@ public class Container implements HotReloadCapable, AutoCloseable {
      * @param config the configuration object containing all flags
      * @param jitCompiler the JIT compiler for runtime factory generation
      */
+    @Internal
     public Container(ContainerConfig config, JITCompiler jitCompiler) {
         this.jitCompiler = jitCompiler;
         this.diagnosticMode = config.diagnosticMode();

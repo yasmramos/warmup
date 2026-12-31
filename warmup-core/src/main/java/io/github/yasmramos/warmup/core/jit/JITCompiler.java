@@ -1,5 +1,6 @@
 package io.github.yasmramos.warmup.core.jit;
 
+import io.github.yasmramos.warmup.core.annotation.Internal;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
@@ -9,6 +10,7 @@ import java.util.concurrent.CompletableFuture;
  * Implementations generate CompiledFactory bytecode at runtime using ASM.
  * Supports class unloading to prevent metaspace leaks.
  */
+@Internal
 public interface JITCompiler {
 
     /**
