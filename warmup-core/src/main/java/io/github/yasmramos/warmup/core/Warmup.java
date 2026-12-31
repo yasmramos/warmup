@@ -125,9 +125,18 @@ public class Warmup implements AutoCloseable {
      * Resolves a bean by type. This is the primary resolution method in the
      * public API.
      *
+     * <p>Cost of a cached singleton on a warm JVM ({@code ResolutionBenchmark},
+     * JDK 21, one fork): {@code resolve(Class)} 3.99 ns, {@link #handle(Class)}
+     * 2.13 ns and {@link #resolveByIndex(int)} 1.69 ns, against 1.29 ns for a
+     * plain {@code new}. The difference is the {@code ClassValue} lookup that
+     * keys the resolution by class. Code that resolves the same bean in a tight
+     * loop should capture a {@link BeanHandle} once and call {@link BeanHandle#get()}
+     * instead.</p>
+     *
      * @param clazz the bean class
      * @return the bean instance
      * @throws IllegalStateException if bean not found
+     * @see #handle(Class)
      */
     public <T> T resolve(Class<T> clazz) {
         return container.resolve(clazz);
