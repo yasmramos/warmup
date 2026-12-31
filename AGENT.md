@@ -549,7 +549,11 @@ Rule: if an agent sees a P2 issue, label it 0.2.0 and do not implement it.
 
     ❌ Class.forName on the hot path (only at startup).
 
+    ❌ Creating beans through reflection: `createViaReflection` no longer exists.
+
     ✅ CompiledFactory generated with ASM for path A.
+
+    ✅ JIT factory for beans without one: the JIT is the only dynamic creation path.
 
     ✅ Accessor classes for private injection (no reflection).
 
