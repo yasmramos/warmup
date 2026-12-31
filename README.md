@@ -23,6 +23,8 @@ Warmup is the evolution of traditional DI frameworks, featuring:
 | [Scopes and Lifecycle](docs/scopes-and-lifecycle.md) | SINGLETON vs PROTOTYPE, lifecycle callbacks |
 | [GraalVM Native](docs/graalvm-native.md) | Native image compilation and configuration |
 | [Public API](docs/public-api.md) | What is frozen in 1.x, what is `@Internal`, and how the snapshot guard works |
+| [Roadmap](ROADMAP.md) | 1.0.0 gates, 1.1 candidates, and what is deliberately not built |
+| [Changelog](CHANGELOG.md) | Changes per release |
 | [Benchmarks](docs/benchmarks.md) | Performance benchmarks and comparison with Avaje Inject |
 | [JavaFX Integration](docs/javafx-integration.md) | `@FxController`, `FxView`, `@ViewScoped`/`@WindowScoped` UI scopes, and FXML/CSS hot-reload |
 | [Contributing](CONTRIBUTING.md) | Claiming an issue, branch and commit conventions, build commands and PR checklist |
