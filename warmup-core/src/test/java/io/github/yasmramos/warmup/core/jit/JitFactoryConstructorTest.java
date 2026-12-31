@@ -12,10 +12,11 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * Regression: a definition registered without constructor metadata makes the JIT
- * compiler emit {@code new Bean()} even though the class only declares
+ * Regression: a definition registered without constructor metadata used to make the
+ * JIT compiler emit {@code new Bean()} even though the class only declares
  * {@code Bean(Dependency)}, which failed with {@code NoSuchMethodError} on the first
- * resolution instead of falling back to reflection.
+ * resolution. The container now infers the single declared constructor, compiles a
+ * matching factory and resolves its arguments by type.
  */
 class JitFactoryConstructorTest {
 
@@ -34,7 +35,7 @@ class JitFactoryConstructorTest {
     }
 
     @Test
-    void resolve_definitionWithoutConstructorMetadata_fallsBackToReflection() {
+    void resolve_definitionWithoutConstructorMetadata_infersConstructor() {
         container.registerDynamic(new BeanDefinition<>(Dependency.class, "dependency"));
         container.registerDynamic(
                 new BeanDefinition<>(NeedsDependency.class, "needsDependency", Scope.SINGLETON));
@@ -43,7 +44,7 @@ class JitFactoryConstructorTest {
         NeedsDependency bean = container.resolve(NeedsDependency.class);
 
         assertNotNull(bean, "The bean must be created even when its definition carries no constructor metadata");
-        assertNotNull(bean.dependency, "The constructor argument must be injected by the reflection fallback");
+        assertNotNull(bean.dependency, "The inferred constructor argument must be injected");
     }
 
     static class Dependency {

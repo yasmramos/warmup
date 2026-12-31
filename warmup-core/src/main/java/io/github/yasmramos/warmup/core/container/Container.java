@@ -1083,36 +1083,12 @@ public class Container implements HotReloadCapable, AutoCloseable {
         if (resolvedDef.isCompileTime()) {
             path = ResolutionDiagnostic.ResolutionPath.COMPILE_TIME;
             compileTimeHits.add(1);
-        } else if (!IS_NATIVE_IMAGE) {
-            // Try JIT compilation
-            try {
-                factory = jitCompiler.compile(definition.type(), getNonDeferredDependencyClasses(definition));
-                if (factory != null) {
-                    factoryCache.put(name, factory);
-                    resolvedDef.setResolvedFactory(factory);
-                    // Wire the freshly compiled factory immediately: its
-                    // dependency factories may already exist, letting this bean
-                    // take the allocation-free get() fast path on creation.
-                    CompiledFactory<?>[] depFactories = collectDependencyFactories(resolvedDef);
-                    if (depFactories != null) {
-                        wireOneFactory(name, factory, depFactories, resolvedDef);
-                    }
-                    path = ResolutionDiagnostic.ResolutionPath.JIT;
-                    jitHits.add(1);
-                } else {
-                    path = ResolutionDiagnostic.ResolutionPath.REFLECTION_FALLBACK;
-                    fallbackCount.add(1);
-                    return createViaReflectionWithoutDeferredInjection(resolvedDef);
-                }
-            } catch (CompilationException e) {
-                path = ResolutionDiagnostic.ResolutionPath.REFLECTION_FALLBACK;
-                fallbackCount.add(1);
-                return createViaReflectionWithoutDeferredInjection(resolvedDef);
-            }
         } else {
-            path = ResolutionDiagnostic.ResolutionPath.REFLECTION_FALLBACK;
-            fallbackCount.add(1);
-            return createViaReflectionWithoutDeferredInjection(resolvedDef);
+            // The JIT compiler is the only dynamic creation path: when it cannot
+            // produce a factory, the bean cannot be created at all.
+            factory = compileFactoryOnDemand(resolvedDef);
+            path = ResolutionDiagnostic.ResolutionPath.JIT;
+            jitHits.add(1);
         }
 
         // Create instance using factory - use wired path when available (no Object[] allocation)
@@ -1124,11 +1100,11 @@ public class Container implements HotReloadCapable, AutoCloseable {
             instance = factory.get();
         } else if (resolvedDef.isCompileTime()) {
             // Compile-time but not wired (e.g., forward reference): fallback to create()
-            Object[] deps = resolveNonDeferredDependencies(definition);
+            Object[] deps = dependenciesFor(resolvedDef);
             instance = factory.create(deps);
         } else {
             // JIT or other factory: use traditional path with non-deferred deps only
-            Object[] deps = resolveNonDeferredDependencies(definition);
+            Object[] deps = dependenciesFor(resolvedDef);
             instance = factory.create(deps);
         }
 
@@ -1142,14 +1118,94 @@ public class Container implements HotReloadCapable, AutoCloseable {
     }
 
     /**
-     * Creates a bean via reflection WITHOUT injecting deferred dependencies.
-     * Fallback path for when JIT compilation fails.
+     * Compiles the factory of a bean that has none yet, inferring its constructor
+     * when the definition carries no dependency metadata.
+     *
+     * <p>This is the only dynamic creation path: Warmup does not fall back to
+     * reflection, so a bean whose factory cannot be compiled is reported as an
+     * error instead of being silently created through reflective invocation.</p>
+     *
+     * @param resolvedDef the resolved definition that needs a factory
+     * @param <T> the bean type
+     * @return a factory able to create the bean
+     * @throws IllegalStateException when no factory can be compiled
      */
-    @SuppressWarnings("unchecked")
-    private <T> T createViaReflectionWithoutDeferredInjection(ResolvedBeanDefinition<T> resolvedDef) {
+    private <T> CompiledFactory<T> compileFactoryOnDemand(ResolvedBeanDefinition<T> resolvedDef) {
         BeanDefinition<T> definition = resolvedDef.getDefinition();
-        Object[] deps = resolveNonDeferredDependencies(definition);
-        return (T) createViaReflection(definition, deps);
+        String name = definition.name();
+
+        Class<?>[] dependencyClasses = dependencyClassesFor(definition);
+        if (dependencyClasses.length > 0 && definition.dependencies().length == 0) {
+            resolvedDef.setInferredConstructorTypes(dependencyClasses);
+        }
+
+        CompiledFactory<T> factory;
+        try {
+            factory = jitCompiler.compile(definition.type(), dependencyClasses);
+        } catch (CompilationException e) {
+            throw new IllegalStateException(noFactoryMessage(definition), e);
+        }
+        if (factory == null) {
+            throw new IllegalStateException(noFactoryMessage(definition));
+        }
+
+        factoryCache.put(name, factory);
+        resolvedDef.setResolvedFactory(factory);
+        // Wire the freshly compiled factory immediately: its dependency factories may
+        // already exist, letting this bean take the allocation-free get() fast path.
+        CompiledFactory<?>[] depFactories = collectDependencyFactories(resolvedDef);
+        if (depFactories != null) {
+            wireOneFactory(name, factory, depFactories, resolvedDef);
+        }
+        return factory;
+    }
+
+    /**
+     * Returns the constructor parameter types the JIT compiler must supply.
+     *
+     * <p>Falls back to the single declared constructor when the definition has no
+     * dependency metadata, which is the case for beans registered through
+     * {@code register(name, type, supplier, scope)} or {@code registerDynamic}
+     * without injection points.</p>
+     *
+     * @param definition the bean definition
+     * @return the dependency types, in constructor order
+     */
+    private Class<?>[] dependencyClassesFor(BeanDefinition<?> definition) {
+        Class<?>[] fromMetadata = getNonDeferredDependencyClasses(definition);
+        if (fromMetadata.length > 0 || definition.dependencies().length > 0) {
+            return fromMetadata;
+        }
+        java.lang.reflect.Constructor<?>[] constructors = definition.type().getDeclaredConstructors();
+        return constructors.length == 1 ? constructors[0].getParameterTypes() : new Class<?>[0];
+    }
+
+    /**
+     * Resolves the constructor arguments of a bean, honouring inferred constructor
+     * types when the definition carries no dependency metadata.
+     *
+     * @param resolvedDef the resolved definition being created
+     * @return the constructor arguments, in constructor order
+     */
+    private Object[] dependenciesFor(ResolvedBeanDefinition<?> resolvedDef) {
+        Class<?>[] inferred = resolvedDef.getInferredConstructorTypes();
+        if (inferred == null) {
+            return resolveNonDeferredDependencies(resolvedDef.getDefinition());
+        }
+        Object[] dependencies = new Object[inferred.length];
+        for (int i = 0; i < inferred.length; i++) {
+            dependencies[i] = resolve(inferred[i]);
+        }
+        return dependencies;
+    }
+
+    private static String noFactoryMessage(BeanDefinition<?> definition) {
+        String hint = IS_NATIVE_IMAGE
+                ? " GraalVM native images have no JIT compiler, so the bean must be visible to the annotation processor."
+                : " Make the bean visible to the annotation processor, register it with an explicit"
+                        + " factory, or give it a single constructor.";
+        return "Cannot create bean '" + definition.name() + "' (" + definition.type().getName()
+                + "): no factory could be compiled for it." + hint;
     }
 
     /**
@@ -2064,15 +2120,6 @@ public class Container implements HotReloadCapable, AutoCloseable {
     }
 
     /**
-     * Fallback bean creation via reflection for when factory is unavailable.
-     * Uses ResolvedBeanDefinition for consistency.
-     */
-    @SuppressWarnings("unchecked")
-    private <T> T createViaReflection(ResolvedBeanDefinition<T> resolvedDef) {
-        return createViaReflection(resolvedDef.getDefinition());
-    }
-
-    /**
      * Creates a prototype bean and runs its full lifecycle: instance creation
      * (through the compiled factory when available, reflection otherwise),
      * deferred (@Lazy field/setter) dependency injection, and the
@@ -2088,14 +2135,14 @@ public class Container implements HotReloadCapable, AutoCloseable {
     @SuppressWarnings("unchecked")
     private <T> T createPrototypeBean(ResolvedBeanDefinition<T> resolvedDef) {
         CompiledFactory<T> factory = resolvedDef.getOrComputeFactory(factoryCache);
-        T instance = factory != null
-                ? createPrototypeBeanWithFactory(resolvedDef, factory)
-                : createViaReflection(resolvedDef);
+        if (factory == null) {
+            factory = compileFactoryOnDemand(resolvedDef);
+        }
+        T instance = createPrototypeBeanWithFactory(resolvedDef, factory);
 
         // Prototypes are never cached, so the deferred dependencies must be
         // re-injected on every creation. The factory only wires non-deferred
-        // (constructor) dependencies, and the reflection fallback resolves them
-        // eagerly, so both paths need this step to populate @Lazy fields.
+        // (constructor) dependencies, so this step populates @Lazy fields.
         injectDeferredDependencies(instance, resolvedDef.getDefinition());
 
         if (resolvedDef.lifecycle().onInit() != null) {
@@ -2123,7 +2170,7 @@ public class Container implements HotReloadCapable, AutoCloseable {
             instance = factory.get();
         } else if (resolvedDef.isCompileTime()) {
             // Compile-time but not wired: fallback to create()
-            Object[] deps = resolveDependencies(resolvedDef.getDefinition());
+            Object[] deps = dependenciesFor(resolvedDef);
             instance = factory.create(deps);
         } else {
             // JIT or other factory: use traditional path. Before paying the
@@ -2138,7 +2185,7 @@ public class Container implements HotReloadCapable, AutoCloseable {
             if (resolvedDef.isWired()) {
                 instance = factory.get();
             } else {
-                Object[] deps = resolveDependencies(resolvedDef.getDefinition());
+                Object[] deps = dependenciesFor(resolvedDef);
                 instance = factory.create(deps);
             }
         }
@@ -2548,13 +2595,6 @@ public class Container implements HotReloadCapable, AutoCloseable {
         }
     }
 
-    private Object[] resolveDependencies(BeanDefinition<?> definition) {
-        // Delegate to resolveNonDeferredDependencies for backward compatibility
-        // This method now resolves ALL dependencies (including deferred) for legacy code paths
-        // New code should use resolveNonDeferredDependencies followed by injectDeferredDependencies
-        return resolveNonDeferredDependencies(definition);
-    }
-
     /**
      * Resolves a ValueDependency to its typed value using the PropertyResolver.
      *
@@ -2751,114 +2791,6 @@ public class Container implements HotReloadCapable, AutoCloseable {
             }
         }
         return String.class;
-    }
-
-    @SuppressWarnings("unchecked")
-    private <T> T createViaReflection(BeanDefinition<T> definition) {
-        return createViaReflection(definition, resolveDependencies(definition));
-    }
-
-    @SuppressWarnings("unchecked")
-    private <T> T createViaReflection(BeanDefinition<T> definition, Object[] args) {
-        // Fallback implementation for native image or when JIT is unavailable
-        // Resolves dependencies and invokes the appropriate constructor
-        try {
-            // Validate no null dependencies before proceeding
-            for (int i = 0; i < args.length; i++) {
-                if (args[i] == null) {
-                    throw new IllegalStateException(
-                            "Null dependency at index " + i + " in bean '" + definition.name() + "'"
-                    );
-                }
-            }
-
-            if (args.length == 0) {
-                // No dependency metadata: prefer the no-arg constructor, and otherwise
-                // infer the single declared constructor, resolving its parameters by
-                // type. Without this, beans registered without constructor metadata
-                // could never be created when their class takes constructor arguments.
-                Constructor<?>[] constructors = definition.type().getDeclaredConstructors();
-                if (constructors.length == 1 && constructors[0].getParameterCount() > 0) {
-                    Constructor<?> inferred = constructors[0];
-                    Class<?>[] parameterTypes = inferred.getParameterTypes();
-                    Object[] inferredArgs = new Object[parameterTypes.length];
-                    for (int i = 0; i < parameterTypes.length; i++) {
-                        inferredArgs[i] = resolve(parameterTypes[i]);
-                    }
-                    inferred.setAccessible(true);
-                    return (T) inferred.newInstance(inferredArgs);
-                }
-                return definition.type().getDeclaredConstructor().newInstance();
-            } else {
-                // Has dependencies: find constructor matching dependency types
-                // Use declared parameter types from constructor signature, not runtime classes
-                // This supports constructors with interface/superclass parameters
-                Constructor<T> constructor = findMatchingConstructor(definition.type(), args);
-                constructor.setAccessible(true);
-                return constructor.newInstance(args);
-            }
-        } catch (NoSuchMethodException e) {
-            throw new RuntimeException(
-                    "Failed to create bean via reflection: " + definition.type().getName()
-                    + ". No constructor found matching dependencies: " + Arrays.toString(
-                            Arrays.stream(definition.dependencies())
-                                    .map(d -> d instanceof String ? d : ((Object) d).getClass().getName())
-                                    .toArray()
-                    ), e);
-        } catch (IllegalAccessException | IllegalArgumentException | IllegalStateException | InstantiationException | InvocationTargetException e) {
-            throw new RuntimeException("Failed to create bean via reflection: " + definition.type().getName(), e);
-        }
-    }
-
-    /**
-     * Find a constructor whose parameter types are compatible with the provided
-     * arguments. Matches constructors where each parameter type is assignable
-     * from the corresponding argument's runtime class.
-     */
-    private <T> Constructor<T> findMatchingConstructor(Class<T> beanType, Object[] args)
-            throws NoSuchMethodException {
-        int argCount = args.length;
-
-        // Iterate over all declared constructors to find a compatible one
-        for (Constructor<?> ctor : beanType.getDeclaredConstructors()) {
-            Class<?>[] paramTypes = ctor.getParameterTypes();
-
-            // Check if parameter count matches
-            if (paramTypes.length != argCount) {
-                continue;
-            }
-
-            // Check if each argument is assignable to the corresponding parameter type
-            boolean compatible = true;
-            for (int i = 0; i < argCount; i++) {
-                if (args[i] == null) {
-                    // Cannot determine compatibility for null; skip this constructor
-                    // (nulls should have been caught earlier, but be defensive)
-                    compatible = false;
-                    break;
-                }
-                if (!paramTypes[i].isAssignableFrom(args[i].getClass())) {
-                    compatible = false;
-                    break;
-                }
-            }
-
-            if (compatible) {
-                // Found a compatible constructor
-                @SuppressWarnings("unchecked")
-                java.lang.reflect.Constructor<T> typedCtor = (java.lang.reflect.Constructor<T>) ctor;
-                return typedCtor;
-            }
-        }
-
-        // No compatible constructor found
-        throw new NoSuchMethodException(
-                "No constructor in " + beanType.getName()
-                + " compatible with argument types: "
-                + Arrays.toString(Arrays.stream(args)
-                        .map(arg -> arg.getClass().getName())
-                        .toArray())
-        );
     }
 
     /**

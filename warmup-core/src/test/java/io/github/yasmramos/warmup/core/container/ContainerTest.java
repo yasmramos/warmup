@@ -11,6 +11,8 @@ import io.github.yasmramos.warmup.core.condition.ConditionContext;
 import io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks;
 import io.github.yasmramos.warmup.core.scope.Scope;
 import org.junit.jupiter.api.BeforeEach;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.CompletableFuture;
@@ -510,49 +512,20 @@ class ContainerTest {
     }
 
     @Test
-    void testCreateViaReflectionWithDependencies() {
-        // Use NoOpJITCompiler to force reflection fallback
+    void noopJitCompiler_beanWithoutFactory_failsWithActionableMessage() {
+        // NoOpJITCompiler is what GraalVM native images use: no factory means no bean,
+        // because Warmup no longer falls back to reflective creation.
         var noopContainer = new Container(new ContainerConfig.Builder().build(), new NoOpJITCompiler());
         try {
-            // Register dependency first
-            var serviceDef = new BeanDefinition<>(TestService.class, "testService");
-            noopContainer.register(serviceDef, null);
-            
-            // Register bean with dependency - use full constructor with all parameters
-            var beanDef = new BeanDefinition<>(BeanWithDependency.class, "beanWithDep", 
-                Scope.PROTOTYPE, LifecycleCallbacks.empty(), false, new Object[]{"testService"});
-            noopContainer.register(beanDef, null);
-            
-            BeanWithDependency result = noopContainer.resolve(BeanWithDependency.class);
-            assertNotNull(result);
-            assertNotNull(result.getService());
-            assertEquals("test", result.getService().getName());
-        } finally {
-            noopContainer.shutdown();
-        }
-    }
+            noopContainer.register(new BeanDefinition<>(TestService.class, "testService"), null);
+            noopContainer.register(new BeanDefinition<>(BeanWithDependency.class, "beanWithDep",
+                    Scope.PROTOTYPE, LifecycleCallbacks.empty(), false, new Object[]{"testService"}), null);
 
-    @Test
-    void testCreateViaReflectionWithMultipleDependencies() {
-        // Use NoOpJITCompiler to force reflection fallback
-        var noopContainer = new Container(new ContainerConfig.Builder().build(), new NoOpJITCompiler());
-        try {
-            // Register dependencies first
-            var service1Def = new BeanDefinition<>(TestService.class, "service1");
-            var service2Def = new BeanDefinition<>(DependencyService.class, "service2");
-            noopContainer.register(service1Def, null);
-            noopContainer.register(service2Def, null);
-            
-            // Register bean with multiple dependencies - use full constructor with all parameters
-            var beanDef = new BeanDefinition<>(BeanWithMultipleDependencies.class, "beanWithMultiDep",
-                Scope.PROTOTYPE, LifecycleCallbacks.empty(), false, new Object[]{"service1", "service2"});
-            noopContainer.register(beanDef, null);
-            
-            BeanWithMultipleDependencies result = noopContainer.resolve(BeanWithMultipleDependencies.class);
-            assertNotNull(result);
-            assertNotNull(result.getService1());
-            assertNotNull(result.getService2());
-            assertEquals("test", result.getService1().getName());
+            var error = assertThrows(IllegalStateException.class,
+                    () -> noopContainer.resolve(BeanWithDependency.class));
+
+            assertTrue(error.getMessage().contains("no factory could be compiled"),
+                    "Expected an actionable message, got: " + error.getMessage());
         } finally {
             noopContainer.shutdown();
         }

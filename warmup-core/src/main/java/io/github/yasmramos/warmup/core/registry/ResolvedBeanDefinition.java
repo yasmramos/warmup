@@ -33,6 +33,13 @@ public class ResolvedBeanDefinition<T> {
     
     /** Indicates that factory.wire() was successfully applied and factory.get() is safe to call */
     private volatile boolean wired = false;
+
+    /**
+     * Constructor parameter types inferred from the bean class when the definition
+     * carried no dependency metadata, or {@code null} when the definition describes
+     * its own dependencies. Resolution uses them to build the factory arguments.
+     */
+    private volatile Class<?>[] inferredConstructorTypes;
     
     /** Pre-computed flag: true if this bean is PROTOTYPE scope, false otherwise */
     private final boolean isPrototype;
@@ -192,6 +199,25 @@ public class ResolvedBeanDefinition<T> {
      */
     public boolean isWired() {
         return wired;
+    }
+
+    /**
+     * Returns the constructor parameter types inferred from the bean class, or
+     * {@code null} when the definition describes its own dependencies.
+     *
+     * @return the inferred dependency types, in constructor order
+     */
+    public Class<?>[] getInferredConstructorTypes() {
+        return inferredConstructorTypes;
+    }
+
+    /**
+     * Records the constructor parameter types inferred from the bean class.
+     *
+     * @param types the inferred dependency types, in constructor order
+     */
+    public void setInferredConstructorTypes(Class<?>[] types) {
+        this.inferredConstructorTypes = types;
     }
     
     /**
