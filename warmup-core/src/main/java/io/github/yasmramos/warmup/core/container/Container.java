@@ -33,6 +33,7 @@ import io.github.yasmramos.warmup.core.scope.ScopeHandler;
 import java.lang.System.Logger;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -243,16 +244,11 @@ public class Container implements HotReloadCapable, AutoCloseable {
                     @SuppressWarnings("unchecked")
                     Class<? extends Condition> conditionClass
                             = (Class<? extends Condition>) Class.forName(conditionClassName);
-                    Condition condition = conditionClass.getDeclaredConstructor().newInstance();
-                    if (!condition.matches(context)) {
+                    if (!instantiateCondition(conditionClass, conditionClassName).matches(context)) {
                         return false;
                     }
                 } catch (ClassNotFoundException e) {
                     throw new RuntimeException("Condition class not found: " + conditionClassName, e);
-                } catch (InstantiationException | IllegalAccessException | java.lang.reflect.InvocationTargetException e) {
-                    throw new RuntimeException("Failed to instantiate condition: " + conditionClassName, e);
-                } catch (NoSuchMethodException e) {
-                    throw new RuntimeException("Condition class must have a no-arg constructor: " + conditionClassName, e);
                 }
             }
         }
@@ -274,11 +270,44 @@ public class Container implements HotReloadCapable, AutoCloseable {
     private static boolean computeNativeImage() {
         try {
             Class<?> imageInfoClass = Class.forName("org.graalvm.nativeimage.ImageInfo");
-            Object inImageCode = imageInfoClass.getMethod("inImageCode").invoke(null);
-            return Boolean.TRUE.equals(inImageCode);
+            MethodHandle inImageCode = MethodHandles.lookup()
+                    .unreflect(imageInfoClass.getMethod("inImageCode"));
+            return Boolean.TRUE.equals(inImageCode.invoke());
         } catch (ReflectiveOperationException e) {
             // Not running in GraalVM or ImageInfo not available
             return false;
+        } catch (RuntimeException | Error e) {
+            return false;
+        } catch (Throwable checked) {
+            return false;
+        }
+    }
+
+    /**
+     * Creates a {@code @Conditional} class through a constructor handle.
+     *
+     * <p>The class name comes from the definition, so the lookup itself has to
+     * be name-based; what this avoids is {@code Constructor.newInstance()} and
+     * the reflective invocation behind it.</p>
+     *
+     * @param conditionClass the condition class
+     * @param conditionClassName its name, for diagnostics
+     * @return the condition instance
+     * @throws RuntimeException if the class has no accessible no-arg constructor
+     */
+    private static Condition instantiateCondition(Class<? extends Condition> conditionClass,
+            String conditionClassName) {
+        try {
+            MethodHandle constructor = MethodHandles.lookup()
+                    .findConstructor(conditionClass, MethodType.methodType(void.class));
+            return (Condition) constructor.invoke();
+        } catch (NoSuchMethodException | IllegalAccessException e) {
+            throw new RuntimeException(
+                    "Condition class must have a no-arg constructor: " + conditionClassName, e);
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable checked) {
+            throw new RuntimeException("Failed to instantiate condition: " + conditionClassName, checked);
         }
     }
 
