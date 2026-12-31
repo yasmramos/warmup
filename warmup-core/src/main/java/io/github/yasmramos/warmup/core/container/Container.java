@@ -953,6 +953,16 @@ public class Container implements HotReloadCapable, AutoCloseable {
             throw new IllegalStateException("Bean not found for type: " + type.getName());
         }
 
+        // Steady state first: a cached singleton needs neither the pending-warmup
+        // check nor a scope lookup, so keep this branch free of other reads.
+        T cachedInstance = resolvedDef.getCachedInstance();
+        if (cachedInstance != null && resolvedDef.isSingleton()) {
+            if (metricsEnabled) {
+                recordMetrics(resolvedDef.getDefinition(), System.nanoTime() - startTime);
+            }
+            return cachedInstance;
+        }
+
         // Check if this bean has pending warmup and trigger compilation on first resolve via type
         // Use pre-computed flag to avoid expensive Set.contains() lookup
         if (resolvedDef.hasPendingWarmup()) {
@@ -963,16 +973,6 @@ public class Container implements HotReloadCapable, AutoCloseable {
                 // Trigger background warmup only when the bean is actually needed
                 triggerBackgroundWarmup(definition);
             }
-        }
-
-        // OPTIMIZATION 3: For cached singletons, return instance directly without delegation
-        // This avoids re-evaluating scope and an extra method call that can inhibit inlining
-        T cachedInstance = resolvedDef.getCachedInstance();
-        if (cachedInstance != null && resolvedDef.scope() == Scope.SINGLETON) {
-            if (metricsEnabled) {
-                recordMetrics(resolvedDef.getDefinition(), System.nanoTime() - startTime);
-            }
-            return cachedInstance;
         }
 
         // Use the cached resolved definition to resolve the bean
@@ -1190,7 +1190,7 @@ public class Container implements HotReloadCapable, AutoCloseable {
     private Object[] dependenciesFor(ResolvedBeanDefinition<?> resolvedDef) {
         Class<?>[] inferred = resolvedDef.getInferredConstructorTypes();
         if (inferred == null) {
-            return resolveNonDeferredDependencies(resolvedDef.getDefinition());
+            return resolveNonDeferredDependencies(resolvedDef);
         }
         Object[] dependencies = new Object[inferred.length];
         for (int i = 0; i < inferred.length; i++) {
@@ -2143,9 +2143,11 @@ public class Container implements HotReloadCapable, AutoCloseable {
         // Prototypes are never cached, so the deferred dependencies must be
         // re-injected on every creation. The factory only wires non-deferred
         // (constructor) dependencies, so this step populates @Lazy fields.
-        injectDeferredDependencies(instance, resolvedDef.getDefinition());
+        if (resolvedDef.hasDeferredDependencies()) {
+            injectDeferredDependencies(instance, resolvedDef.getDefinition());
+        }
 
-        if (resolvedDef.lifecycle().onInit() != null) {
+        if (resolvedDef.hasOnInit()) {
             resolvedDef.lifecycle().onInit().onInit(instance);
         }
         return instance;
@@ -2159,14 +2161,9 @@ public class Container implements HotReloadCapable, AutoCloseable {
     private <T> T createPrototypeBeanWithFactory(ResolvedBeanDefinition<T> resolvedDef, CompiledFactory<T> factory) {
         String name = resolvedDef.name();
 
-        // Fast path: use wired path when available (no Object[] allocation)
+        // Fast path: a wired factory creates the bean without allocating an Object[]
         T instance;
-        if (resolvedDef.isCompileTime() && resolvedDef.isWired()) {
-            // Wired compile-time factory: call get() directly without try/catch
-            instance = factory.get();
-        } else if (resolvedDef.isWired()) {
-            // Wired JIT factory: call get() directly without Object[] allocation
-            // This is the key optimization for prototypes with wired dependencies
+        if (resolvedDef.isWired()) {
             instance = factory.get();
         } else if (resolvedDef.isCompileTime()) {
             // Compile-time but not wired: fallback to create()
@@ -2322,7 +2319,8 @@ public class Container implements HotReloadCapable, AutoCloseable {
      * @return array of resolved non-deferred dependencies (only constructor
      * args, no null placeholders)
      */
-    private Object[] resolveNonDeferredDependencies(BeanDefinition<?> definition) {
+    private Object[] resolveNonDeferredDependencies(ResolvedBeanDefinition<?> resolvedDef) {
+        BeanDefinition<?> definition = resolvedDef.getDefinition();
         // Cache dependencies() accessor to avoid multiple invocations (record/class accessor call is not free)
         Object[] dependencies = definition.dependencies();
 
@@ -2332,10 +2330,13 @@ public class Container implements HotReloadCapable, AutoCloseable {
         }
 
         // Count non-deferred dependencies first to size the array correctly
-        int nonDeferredCount = 0;
-        for (int i = 0; i < dependencies.length; i++) {
-            if (!definition.isDeferredDependency(i)) {
-                nonDeferredCount++;
+        int nonDeferredCount = dependencies.length;
+        if (resolvedDef.hasDeferredDependencies()) {
+            nonDeferredCount = 0;
+            for (int i = 0; i < dependencies.length; i++) {
+                if (!definition.isDeferredDependency(i)) {
+                    nonDeferredCount++;
+                }
             }
         }
 
@@ -2352,8 +2353,7 @@ public class Container implements HotReloadCapable, AutoCloseable {
         // cost in prototype re-resolution (~150 ns per dependency before this
         // optimization).
         int[] flatIndices = null;
-        ResolvedBeanDefinition<?> resolvedDef = registry.getResolvedOrNull(definition.name());
-        if (resolvedDef != null && nonDeferredCount == dependencies.length) {
+        if (nonDeferredCount == dependencies.length) {
             flatIndices = resolvedDef.getFlatDepIndices();
             if (flatIndices != null && flatIndices.length == dependencies.length) {
                 boolean allPlainBeans = true;
