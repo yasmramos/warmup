@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml">
+    <top>
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <padding><Insets top="8" right="8" bottom="8" left="8"/></padding>
+            <Label text="Account"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Sign out"/>
+        </HBox>
+    </top>
+    <center>
+        <GridPane hgap="8" vgap="6">
+            <padding><Insets top="8" right="8" bottom="8" left="8"/></padding>
+            <Label text="First name" GridPane.rowIndex="0" GridPane.columnIndex="0"/>
+            <TextField promptText="First name" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+            <Label text="Last name" GridPane.rowIndex="1" GridPane.columnIndex="0"/>
+            <TextField promptText="Last name" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+            <Label text="Email" GridPane.rowIndex="2" GridPane.columnIndex="0"/>
+            <TextField promptText="Email" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+            <Label text="Phone" GridPane.rowIndex="3" GridPane.columnIndex="0"/>
+            <TextField promptText="Phone" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+            <Label text="Street" GridPane.rowIndex="4" GridPane.columnIndex="0"/>
+            <TextField promptText="Street" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+            <Label text="City" GridPane.rowIndex="5" GridPane.columnIndex="0"/>
+            <TextField promptText="City" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+            <Label text="Postal code" GridPane.rowIndex="6" GridPane.columnIndex="0"/>
+            <TextField promptText="Postal code" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+            <Label text="Country" GridPane.rowIndex="7" GridPane.columnIndex="0"/>
+            <ComboBox GridPane.rowIndex="7" GridPane.columnIndex="1" promptText="Country"/>
+            <Label text="Notes" GridPane.rowIndex="8" GridPane.columnIndex="0"/>
+            <TextArea prefRowCount="3" GridPane.rowIndex="8" GridPane.columnIndex="1"/>
+        </GridPane>
+    </center>
+    <bottom>
+        <HBox spacing="8" alignment="CENTER_RIGHT">
+            <padding><Insets top="8" right="8" bottom="8" left="8"/></padding>
+            <CheckBox text="Send notifications"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Cancel"/>
+            <Button text="Save" defaultButton="true"/>
+        </HBox>
+    </bottom>
+</BorderPane>
