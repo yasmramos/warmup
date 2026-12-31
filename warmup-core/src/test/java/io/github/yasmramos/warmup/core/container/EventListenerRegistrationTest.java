@@ -52,6 +52,20 @@ class EventListenerRegistrationTest {
         }
     }
 
+    static class PrivateListener {
+        static final AtomicInteger COUNT = new AtomicInteger();
+
+        @EventListener
+        private void onOrderPlaced(OrderPlaced event) {
+            COUNT.incrementAndGet();
+        }
+    }
+
+    private static BeanDefinition<PrivateListener> privateListenerDefinition() {
+        return new BeanDefinition<>(PrivateListener.class, "privateListener", Scope.SINGLETON,
+                LifecycleCallbacks.empty(), false, new Object[0]);
+    }
+
     private static BeanDefinition<OrderNotifications> definition() {
         return new BeanDefinition<>(OrderNotifications.class, "orderNotifications", Scope.SINGLETON,
                 LifecycleCallbacks.empty(), false, new Object[0]);
@@ -67,6 +81,19 @@ class EventListenerRegistrationTest {
         OrderNotifications.COUNT.set(0);
         OrderNotifications.lastEventId = null;
         AuditLog.COUNT.set(0);
+        PrivateListener.COUNT.set(0);
+    }
+
+    @Test
+    void privateEventListenerMethodIsInvoked() {
+        try (Warmup warmup = Warmup.builder().build()) {
+            warmup.registerDynamic(privateListenerDefinition());
+
+            warmup.get(ApplicationEventPublisher.class).publishEvent(new OrderPlaced("C3"));
+
+            assertEquals(1, PrivateListener.COUNT.get(),
+                    "a private @EventListener method must be reachable without setAccessible on the dispatch path");
+        }
     }
 
     @Test
