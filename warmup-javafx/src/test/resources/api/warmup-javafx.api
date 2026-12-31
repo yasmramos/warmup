@@ -1,0 +1,77 @@
+C io.github.yasmramos.warmup.javafx.FxLoader(io.github.yasmramos.warmup.core.Warmup) public
+C io.github.yasmramos.warmup.javafx.FxLoader(io.github.yasmramos.warmup.core.Warmup, boolean) public
+C io.github.yasmramos.warmup.javafx.ViewScopeHandler() public
+C io.github.yasmramos.warmup.javafx.WarmupApplication() public
+C io.github.yasmramos.warmup.javafx.WindowScopeHandler() public
+F io.github.yasmramos.warmup.javafx.UiScopes#VIEW java.lang.String public static final
+F io.github.yasmramos.warmup.javafx.UiScopes#WINDOW java.lang.String public static final
+M io.github.yasmramos.warmup.javafx.FxController#bundle() java.lang.String public abstract
+M io.github.yasmramos.warmup.javafx.FxController#css() java.lang.String[] public abstract
+M io.github.yasmramos.warmup.javafx.FxController#fxml() java.lang.String public abstract
+M io.github.yasmramos.warmup.javafx.FxController#scope() io.github.yasmramos.warmup.core.scope.Scope public abstract
+M io.github.yasmramos.warmup.javafx.FxLoader#beginWindowScope(javafx.stage.Window) void public
+M io.github.yasmramos.warmup.javafx.FxLoader#clearCache() void public
+M io.github.yasmramos.warmup.javafx.FxLoader#close() void public
+M io.github.yasmramos.warmup.javafx.FxLoader#closeAll() void public
+M io.github.yasmramos.warmup.javafx.FxLoader#closeWindow(javafx.stage.Window) void public
+M io.github.yasmramos.warmup.javafx.FxLoader#createController(java.lang.Class) java.lang.Object public
+M io.github.yasmramos.warmup.javafx.FxLoader#endWindowScope() void public
+M io.github.yasmramos.warmup.javafx.FxLoader#getCachedController(java.lang.Class) java.lang.Object public
+M io.github.yasmramos.warmup.javafx.FxLoader#isDevelopmentMode() boolean public
+M io.github.yasmramos.warmup.javafx.FxLoader#loadController(java.lang.Class) javafx.scene.Parent public
+M io.github.yasmramos.warmup.javafx.FxLoader#loadController(java.lang.Class, java.util.ResourceBundle) javafx.scene.Parent public
+M io.github.yasmramos.warmup.javafx.FxLoader#loadCss(java.lang.String) java.lang.String public
+M io.github.yasmramos.warmup.javafx.FxLoader#loadFxml(java.lang.String) javafx.scene.Parent public
+M io.github.yasmramos.warmup.javafx.FxLoader#loadFxml(java.lang.String, java.util.ResourceBundle) javafx.scene.Parent public
+M io.github.yasmramos.warmup.javafx.FxLoader#loadView(java.lang.Class) io.github.yasmramos.warmup.javafx.FxView public
+M io.github.yasmramos.warmup.javafx.FxLoader#loadView(java.lang.Class, java.util.ResourceBundle) io.github.yasmramos.warmup.javafx.FxView public
+M io.github.yasmramos.warmup.javafx.FxLoader#loadView(java.lang.Class, java.util.ResourceBundle, javafx.stage.Window) io.github.yasmramos.warmup.javafx.FxView public
+M io.github.yasmramos.warmup.javafx.FxLoader#loadView(java.lang.Class, javafx.stage.Window) io.github.yasmramos.warmup.javafx.FxView public
+M io.github.yasmramos.warmup.javafx.FxLoader#loadView(java.lang.String) io.github.yasmramos.warmup.javafx.FxView public
+M io.github.yasmramos.warmup.javafx.FxLoader#loadView(java.lang.String, java.util.ResourceBundle) io.github.yasmramos.warmup.javafx.FxView public
+M io.github.yasmramos.warmup.javafx.FxLoader#loadView(java.lang.String, java.util.ResourceBundle, javafx.stage.Window) io.github.yasmramos.warmup.javafx.FxView public
+M io.github.yasmramos.warmup.javafx.FxLoader#loadView(java.lang.String, javafx.stage.Window) io.github.yasmramos.warmup.javafx.FxView public
+M io.github.yasmramos.warmup.javafx.FxLoader#registerRootReplacer(java.lang.String, java.util.function.Consumer) void public
+M io.github.yasmramos.warmup.javafx.FxLoader#registerScene(javafx.scene.Scene) void public
+M io.github.yasmramos.warmup.javafx.FxLoader#reloadAll() java.util.List public
+M io.github.yasmramos.warmup.javafx.FxLoader#reloadController(java.lang.Class) javafx.scene.Parent public
+M io.github.yasmramos.warmup.javafx.FxLoader#reloadCss(java.lang.String) void public
+M io.github.yasmramos.warmup.javafx.FxLoader#reloadFxml(java.lang.String) javafx.scene.Parent public
+M io.github.yasmramos.warmup.javafx.FxLoader#setDevelopmentMode(boolean) void public
+M io.github.yasmramos.warmup.javafx.FxLoader#setSceneRootReplacer(java.util.function.Consumer) void public
+M io.github.yasmramos.warmup.javafx.FxLoader#setStylesheetReplacer(java.util.function.Consumer) void public
+M io.github.yasmramos.warmup.javafx.FxLoader#startFileWatching(java.lang.String[]) void public transient
+M io.github.yasmramos.warmup.javafx.FxLoader#stopFileWatching() void public
+M io.github.yasmramos.warmup.javafx.FxLoader#unregisterRootReplacer(java.lang.String, java.util.function.Consumer) void public
+M io.github.yasmramos.warmup.javafx.FxLoader#unregisterScene(javafx.scene.Scene) void public
+M io.github.yasmramos.warmup.javafx.FxLoader#withWindow(javafx.stage.Window, java.lang.Runnable) void public
+M io.github.yasmramos.warmup.javafx.FxView#close() void public
+M io.github.yasmramos.warmup.javafx.FxView#controller() java.lang.Object public
+M io.github.yasmramos.warmup.javafx.FxView#controllerClass() java.lang.Class public
+M io.github.yasmramos.warmup.javafx.FxView#fxmlPath() java.lang.String public
+M io.github.yasmramos.warmup.javafx.FxView#isClosed() boolean public
+M io.github.yasmramos.warmup.javafx.FxView#resourceBundle() java.util.ResourceBundle public
+M io.github.yasmramos.warmup.javafx.FxView#root() javafx.scene.Parent public
+M io.github.yasmramos.warmup.javafx.ViewScopeHandler#destroy() void public
+M io.github.yasmramos.warmup.javafx.ViewScopeHandler#get(java.lang.String, java.util.function.Supplier) java.lang.Object public
+M io.github.yasmramos.warmup.javafx.ViewScopeHandler#remove(java.lang.String) void public
+M io.github.yasmramos.warmup.javafx.ViewScoped#value() java.lang.String public abstract
+M io.github.yasmramos.warmup.javafx.WarmupApplication#createWarmup() io.github.yasmramos.warmup.core.Warmup$Builder public
+M io.github.yasmramos.warmup.javafx.WarmupApplication#getFxLoader() io.github.yasmramos.warmup.javafx.FxLoader public
+M io.github.yasmramos.warmup.javafx.WarmupApplication#getWarmup() io.github.yasmramos.warmup.core.Warmup public
+M io.github.yasmramos.warmup.javafx.WarmupApplication#init() void public
+M io.github.yasmramos.warmup.javafx.WarmupApplication#start(javafx.stage.Stage) void public
+M io.github.yasmramos.warmup.javafx.WarmupApplication#stop() void public
+M io.github.yasmramos.warmup.javafx.WindowScopeHandler#destroy() void public
+M io.github.yasmramos.warmup.javafx.WindowScopeHandler#get(java.lang.String, java.util.function.Supplier) java.lang.Object public
+M io.github.yasmramos.warmup.javafx.WindowScopeHandler#remove(java.lang.String) void public
+M io.github.yasmramos.warmup.javafx.WindowScoped#value() java.lang.String public abstract
+T io.github.yasmramos.warmup.javafx.FxController annotation public abstract interface
+T io.github.yasmramos.warmup.javafx.FxLoader class public
+T io.github.yasmramos.warmup.javafx.FxView class public final
+T io.github.yasmramos.warmup.javafx.UiScopes class public final
+T io.github.yasmramos.warmup.javafx.ViewScopeHandler class public final
+T io.github.yasmramos.warmup.javafx.ViewScoped annotation public abstract interface
+T io.github.yasmramos.warmup.javafx.WarmupApplication class public abstract
+T io.github.yasmramos.warmup.javafx.WindowScopeHandler class public final
+T io.github.yasmramos.warmup.javafx.WindowScoped annotation public abstract interface

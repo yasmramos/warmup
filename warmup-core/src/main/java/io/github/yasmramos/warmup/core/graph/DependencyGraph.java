@@ -1,5 +1,6 @@
 package io.github.yasmramos.warmup.core.graph;
 
+import io.github.yasmramos.warmup.core.annotation.Internal;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -15,6 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * - Uses adjacency list representation for memory efficiency with sparse graphs
  * - Cycle detection runs at registration time to fail fast
  */
+@Internal
 public class DependencyGraph {
 
     // Adjacency list: bean -> beans that depend on it

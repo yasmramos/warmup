@@ -1,5 +1,6 @@
 package io.github.yasmramos.warmup.asm;
 
+import io.github.yasmramos.warmup.core.annotation.Internal;
 import io.github.yasmramos.warmup.core.jit.CompiledFactory;
 import io.github.yasmramos.warmup.core.jit.CompilationException;
 import io.github.yasmramos.warmup.core.jit.CompilationStats;
@@ -24,6 +25,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * Trade-offs: - Hidden classes allow individual unloading without ClassLoader
  * overhead - Cache stratification: L1 (compile-time), L2 (JIT), L3 (pending)
  */
+@Internal
 public class AsmJITCompiler implements JITCompiler {
 
     // Factory cache: bean class -> compiled factory

@@ -1,5 +1,6 @@
 package io.github.yasmramos.warmup.core.jit;
 
+import io.github.yasmramos.warmup.core.annotation.Internal;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
@@ -15,6 +16,7 @@ import java.util.concurrent.Future;
  * - Classpath without warmup-asm module
  * - Testing scenarios where JIT compilation should be disabled
  */
+@Internal
 public class NoOpJITCompiler implements JITCompiler {
 
     private static final CompilationException NOT_SUPPORTED = 

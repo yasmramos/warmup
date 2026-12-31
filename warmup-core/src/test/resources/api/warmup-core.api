@@ -1,0 +1,395 @@
+C io.github.yasmramos.warmup.annotations.ConditionContext(io.github.yasmramos.warmup.annotations.config.PropertyResolver, java.lang.String[]) public
+C io.github.yasmramos.warmup.core.Warmup$Builder() public
+C io.github.yasmramos.warmup.core.condition.ConditionContext(io.github.yasmramos.warmup.core.config.PropertyResolver, java.lang.String[]) public
+C io.github.yasmramos.warmup.core.config.PropertiesFilePropertySource(java.lang.String) public
+C io.github.yasmramos.warmup.core.config.PropertiesFilePropertySource(java.nio.file.Path) public
+C io.github.yasmramos.warmup.core.config.PropertyResolver() public
+C io.github.yasmramos.warmup.core.config.SystemEnvironmentPropertySource() public
+C io.github.yasmramos.warmup.core.config.SystemPropertiesPropertySource() public
+C io.github.yasmramos.warmup.core.container.ContainerConfig$Builder() public
+C io.github.yasmramos.warmup.core.container.ContainerConfig() public
+C io.github.yasmramos.warmup.core.container.ContainerConfig(boolean, int, boolean, boolean, io.github.yasmramos.warmup.core.config.PropertyResolver, java.lang.String[], boolean) public
+C io.github.yasmramos.warmup.core.container.ContainerMetrics(long, long, long, long, long, double) public
+C io.github.yasmramos.warmup.core.container.ResolutionDiagnostic(java.lang.String, java.lang.Class, io.github.yasmramos.warmup.core.container.ResolutionDiagnostic$ResolutionPath, long) public
+C io.github.yasmramos.warmup.core.event.SimpleApplicationEventPublisher() public
+C io.github.yasmramos.warmup.core.event.SimpleApplicationEventPublisher(java.util.concurrent.ExecutorService) public
+C io.github.yasmramos.warmup.core.exception.AmbiguousBeanException(java.lang.Class, java.util.Collection) public
+C io.github.yasmramos.warmup.core.graph.CircularDependencyException(java.util.List) public
+C io.github.yasmramos.warmup.core.jit.CompilationStats(long, long, long, long, int) public
+C io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks(io.github.yasmramos.warmup.core.lifecycle.InitCallback, io.github.yasmramos.warmup.core.lifecycle.DestroyCallback) public
+C io.github.yasmramos.warmup.core.registry.BeanDefinition(java.lang.Class, java.lang.String) public
+C io.github.yasmramos.warmup.core.registry.BeanDefinition(java.lang.Class, java.lang.String, io.github.yasmramos.warmup.core.scope.Scope) public
+C io.github.yasmramos.warmup.core.registry.BeanDefinition(java.lang.Class, java.lang.String, io.github.yasmramos.warmup.core.scope.Scope, io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks, boolean, java.lang.Object[]) public
+C io.github.yasmramos.warmup.core.registry.BeanDefinition(java.lang.Class, java.lang.String, io.github.yasmramos.warmup.core.scope.Scope, io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks, boolean, java.lang.Object[], java.lang.String[], java.lang.String[]) public
+C io.github.yasmramos.warmup.core.registry.BeanDefinition(java.lang.Class, java.lang.String, io.github.yasmramos.warmup.core.scope.Scope, io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks, boolean, java.lang.Object[], java.lang.String[], java.lang.String[], java.lang.String) public
+C io.github.yasmramos.warmup.core.registry.BeanDefinition(java.lang.Class, java.lang.String, io.github.yasmramos.warmup.core.scope.Scope, io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks, boolean, java.lang.Object[], java.lang.String[], java.lang.String[], java.lang.String, boolean[], boolean[]) public
+C io.github.yasmramos.warmup.core.registry.InjectionPoint(int, io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind, java.lang.String, boolean, boolean) public
+C io.github.yasmramos.warmup.core.registry.ValueDependency(java.lang.String, java.lang.Class) public
+C io.github.yasmramos.warmup.core.scope.RequestScopeHandler() public
+C io.github.yasmramos.warmup.core.scope.SessionScopeHandler() public
+F io.github.yasmramos.warmup.annotations.Order#HIGHEST_PRECEDENCE int public static final
+F io.github.yasmramos.warmup.annotations.Order#LOWEST_PRECEDENCE int public static final
+F io.github.yasmramos.warmup.core.Ordered#HIGHEST_PRECEDENCE int public static final
+F io.github.yasmramos.warmup.core.Ordered#LOWEST_PRECEDENCE int public static final
+F io.github.yasmramos.warmup.core.container.ContainerConfig#DEFAULT io.github.yasmramos.warmup.core.container.ContainerConfig public static final
+F io.github.yasmramos.warmup.core.container.ResolutionDiagnostic$ResolutionPath#COMPILE_TIME io.github.yasmramos.warmup.core.container.ResolutionDiagnostic$ResolutionPath public static final
+F io.github.yasmramos.warmup.core.container.ResolutionDiagnostic$ResolutionPath#JIT io.github.yasmramos.warmup.core.container.ResolutionDiagnostic$ResolutionPath public static final
+F io.github.yasmramos.warmup.core.container.ResolutionDiagnostic$ResolutionPath#REFLECTION_FALLBACK io.github.yasmramos.warmup.core.container.ResolutionDiagnostic$ResolutionPath public static final
+F io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind#COLLECTION io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind public static final
+F io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind#LIST io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind public static final
+F io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind#MAP io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind public static final
+F io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind#SET io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind public static final
+F io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind#BEAN io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind public static final
+F io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind#COLLECTION io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind public static final
+F io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind#DIRECT io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind public static final
+F io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind#OPTIONAL io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind public static final
+F io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind#TYPED_VALUE io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind public static final
+F io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind#VALUE io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind public static final
+F io.github.yasmramos.warmup.core.scope.Scope#CUSTOM io.github.yasmramos.warmup.core.scope.Scope public static final
+F io.github.yasmramos.warmup.core.scope.Scope#PROTOTYPE io.github.yasmramos.warmup.core.scope.Scope public static final
+F io.github.yasmramos.warmup.core.scope.Scope#SINGLETON io.github.yasmramos.warmup.core.scope.Scope public static final
+M io.github.yasmramos.warmup.annotations.Bean#scope() io.github.yasmramos.warmup.core.scope.Scope public abstract
+M io.github.yasmramos.warmup.annotations.Bean#scopeName() java.lang.String public abstract
+M io.github.yasmramos.warmup.annotations.Bean#value() java.lang.String public abstract
+M io.github.yasmramos.warmup.annotations.Component#value() java.lang.String public abstract
+M io.github.yasmramos.warmup.annotations.ConditionContext#getActiveProfiles() java.lang.String[] public
+M io.github.yasmramos.warmup.annotations.ConditionContext#getPropertyResolver() io.github.yasmramos.warmup.annotations.config.PropertyResolver public
+M io.github.yasmramos.warmup.annotations.ConditionContext#hasProfile(java.lang.String) boolean public
+M io.github.yasmramos.warmup.annotations.Conditional#value() java.lang.Class[] public abstract
+M io.github.yasmramos.warmup.annotations.DependsOn#value() java.lang.String[] public abstract
+M io.github.yasmramos.warmup.annotations.Factory#value() java.lang.String public abstract
+M io.github.yasmramos.warmup.annotations.Inject#value() java.lang.String public abstract
+M io.github.yasmramos.warmup.annotations.Named#value() java.lang.String public abstract
+M io.github.yasmramos.warmup.annotations.Order#value() int public abstract
+M io.github.yasmramos.warmup.annotations.Profile#value() java.lang.String[] public abstract
+M io.github.yasmramos.warmup.annotations.Prototype#value() java.lang.String public abstract
+M io.github.yasmramos.warmup.annotations.Provider#get() java.lang.Object public abstract
+M io.github.yasmramos.warmup.annotations.Singleton#value() java.lang.String public abstract
+M io.github.yasmramos.warmup.annotations.Value#value() java.lang.String public abstract
+M io.github.yasmramos.warmup.annotations.config.PropertyResolver#containsProperty(java.lang.String) boolean public abstract
+M io.github.yasmramos.warmup.annotations.config.PropertyResolver#getProperty(java.lang.String) java.lang.String public abstract
+M io.github.yasmramos.warmup.annotations.config.PropertyResolver#getProperty(java.lang.String, java.lang.Class) java.lang.Object public abstract
+M io.github.yasmramos.warmup.annotations.config.PropertyResolver#getProperty(java.lang.String, java.lang.String) java.lang.String public abstract
+M io.github.yasmramos.warmup.core.Ordered#getOrder() int public abstract
+M io.github.yasmramos.warmup.core.Warmup#builder() io.github.yasmramos.warmup.core.Warmup$Builder public static
+M io.github.yasmramos.warmup.core.Warmup#close() void public
+M io.github.yasmramos.warmup.core.Warmup#contains(java.lang.Class) boolean public
+M io.github.yasmramos.warmup.core.Warmup#contains(java.lang.String) boolean public
+M io.github.yasmramos.warmup.core.Warmup#describe() java.lang.String public
+M io.github.yasmramos.warmup.core.Warmup#get(java.lang.Class) java.lang.Object public
+M io.github.yasmramos.warmup.core.Warmup#getBeanNames() java.util.Set public
+M io.github.yasmramos.warmup.core.Warmup#getCompilationStats() io.github.yasmramos.warmup.core.jit.CompilationStats public
+M io.github.yasmramos.warmup.core.Warmup#getCompiledFactory(java.lang.Class) io.github.yasmramos.warmup.core.jit.CompiledFactory public
+M io.github.yasmramos.warmup.core.Warmup#getContainer() io.github.yasmramos.warmup.core.container.Container public
+M io.github.yasmramos.warmup.core.Warmup#getDiagnostics() java.util.List public
+M io.github.yasmramos.warmup.core.Warmup#getMetrics() io.github.yasmramos.warmup.core.container.ContainerMetrics public
+M io.github.yasmramos.warmup.core.Warmup#getScopeHandler(java.lang.String) io.github.yasmramos.warmup.core.scope.ScopeHandler public
+M io.github.yasmramos.warmup.core.Warmup#handle(java.lang.Class) io.github.yasmramos.warmup.core.container.BeanHandle public
+M io.github.yasmramos.warmup.core.Warmup#hotReload() io.github.yasmramos.warmup.core.container.HotReloadCapable public
+M io.github.yasmramos.warmup.core.Warmup#indexOf(java.lang.String) int public
+M io.github.yasmramos.warmup.core.Warmup#isDevelopmentMode() boolean public
+M io.github.yasmramos.warmup.core.Warmup#preload(java.lang.Class) void public
+M io.github.yasmramos.warmup.core.Warmup#register(io.github.yasmramos.warmup.core.registry.BeanDefinition, io.github.yasmramos.warmup.core.jit.CompiledFactory) void public
+M io.github.yasmramos.warmup.core.Warmup#register(java.lang.String, java.lang.Class, java.util.function.Supplier, io.github.yasmramos.warmup.core.scope.Scope) void public
+M io.github.yasmramos.warmup.core.Warmup#register(java.lang.String, java.lang.Class, java.util.function.Supplier, io.github.yasmramos.warmup.core.scope.Scope, java.lang.String) void public
+M io.github.yasmramos.warmup.core.Warmup#registerDynamic(io.github.yasmramos.warmup.core.registry.BeanDefinition) void public
+M io.github.yasmramos.warmup.core.Warmup#registerFactory(java.lang.String, java.lang.Class, io.github.yasmramos.warmup.core.jit.CompiledFactory) void public
+M io.github.yasmramos.warmup.core.Warmup#registerScope(java.lang.String, io.github.yasmramos.warmup.core.scope.ScopeHandler) void public
+M io.github.yasmramos.warmup.core.Warmup#resolve(java.lang.Class) java.lang.Object public
+M io.github.yasmramos.warmup.core.Warmup#resolveAll(java.lang.Class) java.util.List public
+M io.github.yasmramos.warmup.core.Warmup#resolveAllAsMap(java.lang.Class) java.util.Map public
+M io.github.yasmramos.warmup.core.Warmup#resolveByIndex(int) java.lang.Object public
+M io.github.yasmramos.warmup.core.Warmup#setDevelopmentMode(boolean) void public
+M io.github.yasmramos.warmup.core.Warmup#shutdown() void public
+M io.github.yasmramos.warmup.core.Warmup#warmupAsync() java.util.concurrent.CompletableFuture public
+M io.github.yasmramos.warmup.core.Warmup$Builder#autoDiscoverFactories(boolean) io.github.yasmramos.warmup.core.Warmup$Builder public
+M io.github.yasmramos.warmup.core.Warmup$Builder#build() io.github.yasmramos.warmup.core.Warmup public
+M io.github.yasmramos.warmup.core.Warmup$Builder#diagnostic(boolean) io.github.yasmramos.warmup.core.Warmup$Builder public
+M io.github.yasmramos.warmup.core.Warmup$Builder#enableDevMode(boolean) io.github.yasmramos.warmup.core.Warmup$Builder public
+M io.github.yasmramos.warmup.core.Warmup$Builder#enableEnvironment(boolean) io.github.yasmramos.warmup.core.Warmup$Builder public
+M io.github.yasmramos.warmup.core.Warmup$Builder#enableSystemProperties(boolean) io.github.yasmramos.warmup.core.Warmup$Builder public
+M io.github.yasmramos.warmup.core.Warmup$Builder#maxPendingCompilations(int) io.github.yasmramos.warmup.core.Warmup$Builder public
+M io.github.yasmramos.warmup.core.Warmup$Builder#metrics(boolean) io.github.yasmramos.warmup.core.Warmup$Builder public
+M io.github.yasmramos.warmup.core.Warmup$Builder#profiles(java.lang.String[]) io.github.yasmramos.warmup.core.Warmup$Builder public transient
+M io.github.yasmramos.warmup.core.Warmup$Builder#propertiesFile(java.lang.String) io.github.yasmramos.warmup.core.Warmup$Builder public
+M io.github.yasmramos.warmup.core.Warmup$Builder#propertyResolver(io.github.yasmramos.warmup.core.config.PropertyResolver) io.github.yasmramos.warmup.core.Warmup$Builder public
+M io.github.yasmramos.warmup.core.Warmup$Builder#propertySource(io.github.yasmramos.warmup.core.config.PropertySource) io.github.yasmramos.warmup.core.Warmup$Builder public
+M io.github.yasmramos.warmup.core.Warmup$Builder#registerShutdownHook(boolean) io.github.yasmramos.warmup.core.Warmup$Builder public
+M io.github.yasmramos.warmup.core.condition.Condition#matches(io.github.yasmramos.warmup.core.condition.ConditionContext) boolean public abstract
+M io.github.yasmramos.warmup.core.condition.ConditionContext#getActiveProfiles() java.lang.String[] public
+M io.github.yasmramos.warmup.core.condition.ConditionContext#getPropertyResolver() io.github.yasmramos.warmup.core.config.PropertyResolver public
+M io.github.yasmramos.warmup.core.condition.ConditionContext#hasProfile(java.lang.String) boolean public
+M io.github.yasmramos.warmup.core.config.PropertiesFilePropertySource#contains(java.lang.String) boolean public
+M io.github.yasmramos.warmup.core.config.PropertiesFilePropertySource#getName() java.lang.String public
+M io.github.yasmramos.warmup.core.config.PropertiesFilePropertySource#getProperty(java.lang.String) java.lang.String public
+M io.github.yasmramos.warmup.core.config.PropertyResolver#addPropertySource(io.github.yasmramos.warmup.core.config.PropertySource) io.github.yasmramos.warmup.core.config.PropertyResolver public
+M io.github.yasmramos.warmup.core.config.PropertyResolver#addSource(io.github.yasmramos.warmup.core.config.PropertySource) io.github.yasmramos.warmup.core.config.PropertyResolver public
+M io.github.yasmramos.warmup.core.config.PropertyResolver#canResolve(java.lang.String) boolean public
+M io.github.yasmramos.warmup.core.config.PropertyResolver#getProperty(java.lang.String) java.lang.String public
+M io.github.yasmramos.warmup.core.config.PropertyResolver#resolve(java.lang.String) java.lang.String public
+M io.github.yasmramos.warmup.core.config.PropertyResolver#resolveBoolean(java.lang.String) boolean public
+M io.github.yasmramos.warmup.core.config.PropertyResolver#resolveDouble(java.lang.String) double public
+M io.github.yasmramos.warmup.core.config.PropertyResolver#resolveEnum(java.lang.String, java.lang.Class) java.lang.Enum public
+M io.github.yasmramos.warmup.core.config.PropertyResolver#resolveInt(java.lang.String) int public
+M io.github.yasmramos.warmup.core.config.PropertyResolver#resolveLong(java.lang.String) long public
+M io.github.yasmramos.warmup.core.config.PropertyResolver#resolveString(java.lang.String) java.lang.String public
+M io.github.yasmramos.warmup.core.config.PropertySource#contains(java.lang.String) boolean public abstract
+M io.github.yasmramos.warmup.core.config.PropertySource#getName() java.lang.String public abstract
+M io.github.yasmramos.warmup.core.config.PropertySource#getProperty(java.lang.String) java.lang.String public abstract
+M io.github.yasmramos.warmup.core.config.SystemEnvironmentPropertySource#contains(java.lang.String) boolean public
+M io.github.yasmramos.warmup.core.config.SystemEnvironmentPropertySource#getName() java.lang.String public
+M io.github.yasmramos.warmup.core.config.SystemEnvironmentPropertySource#getProperty(java.lang.String) java.lang.String public
+M io.github.yasmramos.warmup.core.config.SystemPropertiesPropertySource#contains(java.lang.String) boolean public
+M io.github.yasmramos.warmup.core.config.SystemPropertiesPropertySource#getName() java.lang.String public
+M io.github.yasmramos.warmup.core.config.SystemPropertiesPropertySource#getProperty(java.lang.String) java.lang.String public
+M io.github.yasmramos.warmup.core.container.BeanHandle#get() java.lang.Object public
+M io.github.yasmramos.warmup.core.container.BeanHandle#getName() java.lang.String public
+M io.github.yasmramos.warmup.core.container.BeanHandle#getType() java.lang.Class public
+M io.github.yasmramos.warmup.core.container.BeanHandle#invalidate() void public
+M io.github.yasmramos.warmup.core.container.BeanHandle#isValid() boolean public
+M io.github.yasmramos.warmup.core.container.Container#close() void public
+M io.github.yasmramos.warmup.core.container.Container#contains(java.lang.Class) boolean public
+M io.github.yasmramos.warmup.core.container.Container#contains(java.lang.String) boolean public
+M io.github.yasmramos.warmup.core.container.Container#getBeanNames() java.util.Set public
+M io.github.yasmramos.warmup.core.container.Container#getCompilationStats() io.github.yasmramos.warmup.core.jit.CompilationStats public
+M io.github.yasmramos.warmup.core.container.Container#getCompiledFactory(java.lang.Class) io.github.yasmramos.warmup.core.jit.CompiledFactory public
+M io.github.yasmramos.warmup.core.container.Container#getDiagnostics() java.util.List public
+M io.github.yasmramos.warmup.core.container.Container#getMetrics() io.github.yasmramos.warmup.core.container.ContainerMetrics public
+M io.github.yasmramos.warmup.core.container.Container#getScopeHandler(java.lang.String) io.github.yasmramos.warmup.core.scope.ScopeHandler public
+M io.github.yasmramos.warmup.core.container.Container#handle(java.lang.Class) io.github.yasmramos.warmup.core.container.BeanHandle public
+M io.github.yasmramos.warmup.core.container.Container#indexOf(java.lang.String) int public
+M io.github.yasmramos.warmup.core.container.Container#isDevelopmentMode() boolean public
+M io.github.yasmramos.warmup.core.container.Container#register(io.github.yasmramos.warmup.core.registry.BeanDefinition, io.github.yasmramos.warmup.core.jit.CompiledFactory) void public
+M io.github.yasmramos.warmup.core.container.Container#registerDynamic(io.github.yasmramos.warmup.core.registry.BeanDefinition) void public
+M io.github.yasmramos.warmup.core.container.Container#registerFactory(java.lang.String, java.lang.Class, io.github.yasmramos.warmup.core.jit.CompiledFactory) void public
+M io.github.yasmramos.warmup.core.container.Container#registerScope(java.lang.String, io.github.yasmramos.warmup.core.scope.ScopeHandler) void public
+M io.github.yasmramos.warmup.core.container.Container#reload(java.lang.String) boolean public
+M io.github.yasmramos.warmup.core.container.Container#resolve(java.lang.Class) java.lang.Object public
+M io.github.yasmramos.warmup.core.container.Container#resolve(java.lang.String) java.lang.Object public
+M io.github.yasmramos.warmup.core.container.Container#resolveAll(java.lang.Class) java.util.List public
+M io.github.yasmramos.warmup.core.container.Container#resolveAllAsMap(java.lang.Class) java.util.Map public
+M io.github.yasmramos.warmup.core.container.Container#resolveByIndex(int) java.lang.Object public
+M io.github.yasmramos.warmup.core.container.Container#setDevelopmentMode(boolean) void public
+M io.github.yasmramos.warmup.core.container.Container#shutdown() void public
+M io.github.yasmramos.warmup.core.container.Container#wireFactories() void public
+M io.github.yasmramos.warmup.core.container.ContainerConfig#activeProfiles() java.lang.String[] public
+M io.github.yasmramos.warmup.core.container.ContainerConfig#autoDiscoverFactories() boolean public
+M io.github.yasmramos.warmup.core.container.ContainerConfig#builder() io.github.yasmramos.warmup.core.container.ContainerConfig$Builder public static
+M io.github.yasmramos.warmup.core.container.ContainerConfig#devMode() boolean public
+M io.github.yasmramos.warmup.core.container.ContainerConfig#diagnosticMode() boolean public
+M io.github.yasmramos.warmup.core.container.ContainerConfig#equals(java.lang.Object) boolean public final
+M io.github.yasmramos.warmup.core.container.ContainerConfig#hashCode() int public final
+M io.github.yasmramos.warmup.core.container.ContainerConfig#maxPendingCompilations() int public
+M io.github.yasmramos.warmup.core.container.ContainerConfig#metricsEnabled() boolean public
+M io.github.yasmramos.warmup.core.container.ContainerConfig#propertyResolver() io.github.yasmramos.warmup.core.config.PropertyResolver public
+M io.github.yasmramos.warmup.core.container.ContainerConfig#toString() java.lang.String public final
+M io.github.yasmramos.warmup.core.container.ContainerConfig$Builder#activeProfiles(java.lang.String[]) io.github.yasmramos.warmup.core.container.ContainerConfig$Builder public transient
+M io.github.yasmramos.warmup.core.container.ContainerConfig$Builder#autoDiscoverFactories(boolean) io.github.yasmramos.warmup.core.container.ContainerConfig$Builder public
+M io.github.yasmramos.warmup.core.container.ContainerConfig$Builder#build() io.github.yasmramos.warmup.core.container.ContainerConfig public
+M io.github.yasmramos.warmup.core.container.ContainerConfig$Builder#devMode(boolean) io.github.yasmramos.warmup.core.container.ContainerConfig$Builder public
+M io.github.yasmramos.warmup.core.container.ContainerConfig$Builder#diagnosticMode(boolean) io.github.yasmramos.warmup.core.container.ContainerConfig$Builder public
+M io.github.yasmramos.warmup.core.container.ContainerConfig$Builder#maxPendingCompilations(int) io.github.yasmramos.warmup.core.container.ContainerConfig$Builder public
+M io.github.yasmramos.warmup.core.container.ContainerConfig$Builder#metricsEnabled(boolean) io.github.yasmramos.warmup.core.container.ContainerConfig$Builder public
+M io.github.yasmramos.warmup.core.container.ContainerConfig$Builder#propertyResolver(io.github.yasmramos.warmup.core.config.PropertyResolver) io.github.yasmramos.warmup.core.container.ContainerConfig$Builder public
+M io.github.yasmramos.warmup.core.container.ContainerMetrics#averageResolutionTimeNs() long public
+M io.github.yasmramos.warmup.core.container.ContainerMetrics#cacheHitRate() double public
+M io.github.yasmramos.warmup.core.container.ContainerMetrics#compileTimeHits() long public
+M io.github.yasmramos.warmup.core.container.ContainerMetrics#empty() io.github.yasmramos.warmup.core.container.ContainerMetrics public static
+M io.github.yasmramos.warmup.core.container.ContainerMetrics#equals(java.lang.Object) boolean public final
+M io.github.yasmramos.warmup.core.container.ContainerMetrics#fallbackCount() long public
+M io.github.yasmramos.warmup.core.container.ContainerMetrics#hashCode() int public final
+M io.github.yasmramos.warmup.core.container.ContainerMetrics#jitHits() long public
+M io.github.yasmramos.warmup.core.container.ContainerMetrics#toString() java.lang.String public final
+M io.github.yasmramos.warmup.core.container.ContainerMetrics#totalResolutions() long public
+M io.github.yasmramos.warmup.core.container.HotReloadCapable#reload(java.lang.String) boolean public abstract
+M io.github.yasmramos.warmup.core.container.ResolutionDiagnostic#beanName() java.lang.String public
+M io.github.yasmramos.warmup.core.container.ResolutionDiagnostic#beanType() java.lang.Class public
+M io.github.yasmramos.warmup.core.container.ResolutionDiagnostic#compilationTimeNs() long public
+M io.github.yasmramos.warmup.core.container.ResolutionDiagnostic#equals(java.lang.Object) boolean public final
+M io.github.yasmramos.warmup.core.container.ResolutionDiagnostic#hashCode() int public final
+M io.github.yasmramos.warmup.core.container.ResolutionDiagnostic#resolutionPath() io.github.yasmramos.warmup.core.container.ResolutionDiagnostic$ResolutionPath public
+M io.github.yasmramos.warmup.core.container.ResolutionDiagnostic#toString() java.lang.String public final
+M io.github.yasmramos.warmup.core.container.ResolutionDiagnostic$ResolutionPath#valueOf(java.lang.String) io.github.yasmramos.warmup.core.container.ResolutionDiagnostic$ResolutionPath public static
+M io.github.yasmramos.warmup.core.container.ResolutionDiagnostic$ResolutionPath#values() io.github.yasmramos.warmup.core.container.ResolutionDiagnostic$ResolutionPath[] public static
+M io.github.yasmramos.warmup.core.event.ApplicationEventPublisher#publishEvent(java.lang.Object) void public abstract
+M io.github.yasmramos.warmup.core.event.SimpleApplicationEventPublisher#addListener(java.lang.Class, java.util.function.Consumer) void public
+M io.github.yasmramos.warmup.core.event.SimpleApplicationEventPublisher#getListenerCount(java.lang.Class) int public
+M io.github.yasmramos.warmup.core.event.SimpleApplicationEventPublisher#getTotalListenerCount() int public
+M io.github.yasmramos.warmup.core.event.SimpleApplicationEventPublisher#publishEvent(java.lang.Object) void public
+M io.github.yasmramos.warmup.core.event.SimpleApplicationEventPublisher#removeListener(java.lang.Class, java.util.function.Consumer) boolean public
+M io.github.yasmramos.warmup.core.jit.AccessorSupport#field(java.lang.Class, java.lang.String) java.lang.reflect.Field public static
+M io.github.yasmramos.warmup.core.jit.AccessorSupport#invoke(java.lang.invoke.MethodHandle, java.lang.Object, java.lang.Object[]) void public static transient
+M io.github.yasmramos.warmup.core.jit.AccessorSupport#invoke(java.lang.reflect.Method, java.lang.Object, java.lang.Object[]) void public static transient
+M io.github.yasmramos.warmup.core.jit.AccessorSupport#method(java.lang.Class, java.lang.String, java.lang.Class[]) java.lang.reflect.Method public static transient
+M io.github.yasmramos.warmup.core.jit.AccessorSupport#methodHandle(java.lang.Class, java.lang.String, java.lang.Class[]) java.lang.invoke.MethodHandle public static transient
+M io.github.yasmramos.warmup.core.jit.AccessorSupport#set(java.lang.invoke.VarHandle, java.lang.Object, java.lang.Object) void public static
+M io.github.yasmramos.warmup.core.jit.AccessorSupport#set(java.lang.reflect.Field, java.lang.Object, java.lang.Object) void public static
+M io.github.yasmramos.warmup.core.jit.AccessorSupport#varHandle(java.lang.Class, java.lang.String, java.lang.Class) java.lang.invoke.VarHandle public static
+M io.github.yasmramos.warmup.core.jit.CompilationStats#cachedFactories() int public
+M io.github.yasmramos.warmup.core.jit.CompilationStats#empty() io.github.yasmramos.warmup.core.jit.CompilationStats public static
+M io.github.yasmramos.warmup.core.jit.CompilationStats#equals(java.lang.Object) boolean public final
+M io.github.yasmramos.warmup.core.jit.CompilationStats#failedCompilations() long public
+M io.github.yasmramos.warmup.core.jit.CompilationStats#getAverageCompilationTimeMs() double public
+M io.github.yasmramos.warmup.core.jit.CompilationStats#getSuccessRate() double public
+M io.github.yasmramos.warmup.core.jit.CompilationStats#hashCode() int public final
+M io.github.yasmramos.warmup.core.jit.CompilationStats#successfulCompilations() long public
+M io.github.yasmramos.warmup.core.jit.CompilationStats#toString() java.lang.String public final
+M io.github.yasmramos.warmup.core.jit.CompilationStats#totalCompilationTimeNs() long public
+M io.github.yasmramos.warmup.core.jit.CompilationStats#totalCompilations() long public
+M io.github.yasmramos.warmup.core.jit.CompiledFactory#create(java.lang.Object[]) java.lang.Object public abstract transient
+M io.github.yasmramos.warmup.core.jit.CompiledFactory#get() java.lang.Object public
+M io.github.yasmramos.warmup.core.jit.CompiledFactory#getBeanType() java.lang.Class public
+M io.github.yasmramos.warmup.core.jit.CompiledFactory#getDependencyCount() int public
+M io.github.yasmramos.warmup.core.jit.CompiledFactory#injectDeferred(java.lang.Object, java.lang.Object[]) void public transient
+M io.github.yasmramos.warmup.core.jit.CompiledFactory#requireDependency(java.lang.Object, java.lang.String) java.lang.Object public static
+M io.github.yasmramos.warmup.core.jit.CompiledFactory#wire(io.github.yasmramos.warmup.core.jit.CompiledFactory[]) void public
+M io.github.yasmramos.warmup.core.jit.FactoryRegistrar#registerAll(java.util.function.BiConsumer) void public abstract
+M io.github.yasmramos.warmup.core.lifecycle.DestroyCallback#onDestroy(java.lang.Object) void public abstract
+M io.github.yasmramos.warmup.core.lifecycle.InitCallback#onInit(java.lang.Object) void public abstract
+M io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks#destroyOnly(io.github.yasmramos.warmup.core.lifecycle.DestroyCallback) io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks public static
+M io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks#empty() io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks public static
+M io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks#equals(java.lang.Object) boolean public final
+M io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks#hashCode() int public final
+M io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks#initOnly(io.github.yasmramos.warmup.core.lifecycle.InitCallback) io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks public static
+M io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks#onDestroy() io.github.yasmramos.warmup.core.lifecycle.DestroyCallback public
+M io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks#onInit() io.github.yasmramos.warmup.core.lifecycle.InitCallback public
+M io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks#toString() java.lang.String public final
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#conditionClasses() java.lang.String[] public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#dependencies() java.lang.Object[] public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#dependencyIndices() int[] public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#dependsOn() java.lang.String[] public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#getCachedIndex() int public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#hasLifecycle() boolean public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#injectionPoints() io.github.yasmramos.warmup.core.registry.InjectionPoint[] public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#isDeferredDependency(int) boolean public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#isDependencyName(int) boolean public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#isFieldOrSetterDependency(int) boolean public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#isPrimary() boolean public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#lifecycle() io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#name() java.lang.String public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#order() int public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#profiles() java.lang.String[] public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#scope() io.github.yasmramos.warmup.core.scope.Scope public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#scopeName() java.lang.String public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#setCachedIndex(int) void public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#setDependsOn(java.lang.String[]) void public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#setOrder(int) void public
+M io.github.yasmramos.warmup.core.registry.BeanDefinition#type() java.lang.Class public
+M io.github.yasmramos.warmup.core.registry.CollectionDependency#declaredTypeOf(java.lang.String) java.lang.String public static
+M io.github.yasmramos.warmup.core.registry.CollectionDependency#elementOf(java.lang.String) java.lang.String public static
+M io.github.yasmramos.warmup.core.registry.CollectionDependency#isMarker(java.lang.String) boolean public static
+M io.github.yasmramos.warmup.core.registry.CollectionDependency#kindOf(java.lang.String) io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind public static
+M io.github.yasmramos.warmup.core.registry.CollectionDependency#kindOfType(java.lang.Class) io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind public static
+M io.github.yasmramos.warmup.core.registry.CollectionDependency#loadType(java.lang.String) java.lang.Class public static
+M io.github.yasmramos.warmup.core.registry.CollectionDependency#marker(io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind, java.lang.String, java.lang.String) java.lang.String public static
+M io.github.yasmramos.warmup.core.registry.CollectionDependency#newContainer(java.lang.Class, io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind) java.lang.Object public static
+M io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind#valueOf(java.lang.String) io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind public static
+M io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind#values() io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind[] public static
+M io.github.yasmramos.warmup.core.registry.InjectionPoint#classify(java.lang.Object) io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind public static
+M io.github.yasmramos.warmup.core.registry.InjectionPoint#deferred() boolean public
+M io.github.yasmramos.warmup.core.registry.InjectionPoint#equals(java.lang.Object) boolean public final
+M io.github.yasmramos.warmup.core.registry.InjectionPoint#fieldOrSetter() boolean public
+M io.github.yasmramos.warmup.core.registry.InjectionPoint#hashCode() int public final
+M io.github.yasmramos.warmup.core.registry.InjectionPoint#index() int public
+M io.github.yasmramos.warmup.core.registry.InjectionPoint#isBeanReference() boolean public
+M io.github.yasmramos.warmup.core.registry.InjectionPoint#isConfiguration() boolean public
+M io.github.yasmramos.warmup.core.registry.InjectionPoint#isValueExpression(java.lang.String) boolean public static
+M io.github.yasmramos.warmup.core.registry.InjectionPoint#kind() io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind public
+M io.github.yasmramos.warmup.core.registry.InjectionPoint#name() java.lang.String public
+M io.github.yasmramos.warmup.core.registry.InjectionPoint#toString() java.lang.String public final
+M io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind#valueOf(java.lang.String) io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind public static
+M io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind#values() io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind[] public static
+M io.github.yasmramos.warmup.core.registry.OptionalDependency#declaredTypeOf(java.lang.String) java.lang.String public static
+M io.github.yasmramos.warmup.core.registry.OptionalDependency#elementOf(java.lang.String) java.lang.String public static
+M io.github.yasmramos.warmup.core.registry.OptionalDependency#isMarker(java.lang.String) boolean public static
+M io.github.yasmramos.warmup.core.registry.OptionalDependency#loadType(java.lang.String) java.lang.Class public static
+M io.github.yasmramos.warmup.core.registry.OptionalDependency#marker(java.lang.String) java.lang.String public static
+M io.github.yasmramos.warmup.core.registry.TypedValueDependency#declaredTypeOf(java.lang.String) java.lang.String public static
+M io.github.yasmramos.warmup.core.registry.TypedValueDependency#elementOf(java.lang.String) java.lang.String public static
+M io.github.yasmramos.warmup.core.registry.TypedValueDependency#expressionOf(java.lang.String) java.lang.String public static
+M io.github.yasmramos.warmup.core.registry.TypedValueDependency#isMarker(java.lang.String) boolean public static
+M io.github.yasmramos.warmup.core.registry.TypedValueDependency#loadType(java.lang.String) java.lang.Class public static
+M io.github.yasmramos.warmup.core.registry.TypedValueDependency#marker(java.lang.String, java.lang.String, java.lang.String) java.lang.String public static
+M io.github.yasmramos.warmup.core.registry.ValueDependency#equals(java.lang.Object) boolean public final
+M io.github.yasmramos.warmup.core.registry.ValueDependency#expression() java.lang.String public
+M io.github.yasmramos.warmup.core.registry.ValueDependency#hashCode() int public final
+M io.github.yasmramos.warmup.core.registry.ValueDependency#targetType() java.lang.Class public
+M io.github.yasmramos.warmup.core.registry.ValueDependency#toString() java.lang.String public final
+M io.github.yasmramos.warmup.core.scope.RequestScopeHandler#beginRequest() void public static
+M io.github.yasmramos.warmup.core.scope.RequestScopeHandler#destroy() void public
+M io.github.yasmramos.warmup.core.scope.RequestScopeHandler#endRequest() void public static
+M io.github.yasmramos.warmup.core.scope.RequestScopeHandler#get(java.lang.String, java.util.function.Supplier) java.lang.Object public
+M io.github.yasmramos.warmup.core.scope.RequestScopeHandler#remove(java.lang.String) void public
+M io.github.yasmramos.warmup.core.scope.Scope#valueOf(java.lang.String) io.github.yasmramos.warmup.core.scope.Scope public static
+M io.github.yasmramos.warmup.core.scope.Scope#values() io.github.yasmramos.warmup.core.scope.Scope[] public static
+M io.github.yasmramos.warmup.core.scope.ScopeHandler#destroy() void public abstract
+M io.github.yasmramos.warmup.core.scope.ScopeHandler#get(java.lang.String, java.util.function.Supplier) java.lang.Object public abstract
+M io.github.yasmramos.warmup.core.scope.ScopeHandler#remove(java.lang.String) void public abstract
+M io.github.yasmramos.warmup.core.scope.SessionScopeHandler#beginSession() void public static
+M io.github.yasmramos.warmup.core.scope.SessionScopeHandler#destroy() void public
+M io.github.yasmramos.warmup.core.scope.SessionScopeHandler#endSession() void public static
+M io.github.yasmramos.warmup.core.scope.SessionScopeHandler#get(java.lang.String, java.util.function.Supplier) java.lang.Object public
+M io.github.yasmramos.warmup.core.scope.SessionScopeHandler#remove(java.lang.String) void public
+T io.github.yasmramos.warmup.annotations.Bean annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.Component annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.ConditionContext class public
+T io.github.yasmramos.warmup.annotations.Conditional annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.DependsOn annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.EventListener annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.Factory annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.Inject annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.Lazy annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.Named annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.Order annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.PostConstruct annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.PreDestroy annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.Primary annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.Profile annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.Prototype annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.Provider interface public abstract interface
+T io.github.yasmramos.warmup.annotations.Singleton annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.Value annotation public abstract interface
+T io.github.yasmramos.warmup.annotations.config.PropertyResolver interface public abstract interface
+T io.github.yasmramos.warmup.core.Ordered interface public abstract interface
+T io.github.yasmramos.warmup.core.Warmup class public
+T io.github.yasmramos.warmup.core.Warmup$Builder class public static
+T io.github.yasmramos.warmup.core.annotation.Experimental annotation public abstract interface
+T io.github.yasmramos.warmup.core.annotation.Internal annotation public abstract interface
+T io.github.yasmramos.warmup.core.condition.Condition interface public abstract interface
+T io.github.yasmramos.warmup.core.condition.ConditionContext class public
+T io.github.yasmramos.warmup.core.config.PropertiesFilePropertySource class public
+T io.github.yasmramos.warmup.core.config.PropertyResolver class public
+T io.github.yasmramos.warmup.core.config.PropertySource interface public abstract interface
+T io.github.yasmramos.warmup.core.config.SystemEnvironmentPropertySource class public
+T io.github.yasmramos.warmup.core.config.SystemPropertiesPropertySource class public
+T io.github.yasmramos.warmup.core.container.BeanHandle class public final
+T io.github.yasmramos.warmup.core.container.Container class public
+T io.github.yasmramos.warmup.core.container.ContainerConfig record public final
+T io.github.yasmramos.warmup.core.container.ContainerConfig$Builder class public static
+T io.github.yasmramos.warmup.core.container.ContainerMetrics record public final
+T io.github.yasmramos.warmup.core.container.HotReloadCapable interface public abstract interface
+T io.github.yasmramos.warmup.core.container.ResolutionDiagnostic record public final
+T io.github.yasmramos.warmup.core.container.ResolutionDiagnostic$ResolutionPath enum public static final
+T io.github.yasmramos.warmup.core.event.ApplicationEventPublisher interface public abstract interface
+T io.github.yasmramos.warmup.core.event.SimpleApplicationEventPublisher class public
+T io.github.yasmramos.warmup.core.exception.AmbiguousBeanException class public
+T io.github.yasmramos.warmup.core.graph.CircularDependencyException class public
+T io.github.yasmramos.warmup.core.jit.AccessorSupport class public final
+T io.github.yasmramos.warmup.core.jit.CompilationStats record public final
+T io.github.yasmramos.warmup.core.jit.CompiledFactory interface public abstract interface
+T io.github.yasmramos.warmup.core.jit.FactoryRegistrar interface public abstract interface
+T io.github.yasmramos.warmup.core.lifecycle.DestroyCallback interface public abstract interface
+T io.github.yasmramos.warmup.core.lifecycle.InitCallback interface public abstract interface
+T io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks record public final
+T io.github.yasmramos.warmup.core.registry.BeanDefinition class public
+T io.github.yasmramos.warmup.core.registry.CollectionDependency class public final
+T io.github.yasmramos.warmup.core.registry.CollectionDependency$Kind enum public static final
+T io.github.yasmramos.warmup.core.registry.InjectionPoint record public final
+T io.github.yasmramos.warmup.core.registry.InjectionPoint$Kind enum public static final
+T io.github.yasmramos.warmup.core.registry.OptionalDependency class public final
+T io.github.yasmramos.warmup.core.registry.TypedValueDependency class public final
+T io.github.yasmramos.warmup.core.registry.ValueDependency record public final
+T io.github.yasmramos.warmup.core.scope.RequestScopeHandler class public
+T io.github.yasmramos.warmup.core.scope.Scope enum public final
+T io.github.yasmramos.warmup.core.scope.ScopeHandler interface public abstract interface
+T io.github.yasmramos.warmup.core.scope.SessionScopeHandler class public

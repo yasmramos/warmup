@@ -1,5 +1,6 @@
 package io.github.yasmramos.warmup.core.registry;
 
+import io.github.yasmramos.warmup.core.annotation.Internal;
 import io.github.yasmramos.warmup.core.exception.AmbiguousBeanException;
 import io.github.yasmramos.warmup.core.jit.CompiledFactory;
 import io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks;
@@ -31,6 +32,7 @@ import java.util.function.Supplier;
  * - Experimental: indexed access for integer-based fast path (avoids String hashing)
  * - Pre-computed ResolvedBeanDefinition wrappers for single-lookup resolution
  */
+@Internal
 public class BeanRegistryImpl implements BeanRegistry {
 
     // No-op hook reused by the 2-arg overloads so they allocate no lambda per call.

@@ -1,5 +1,6 @@
 package io.github.yasmramos.warmup.core.registry;
 
+import io.github.yasmramos.warmup.core.annotation.Internal;
 import io.github.yasmramos.warmup.core.jit.CompiledFactory;
 import io.github.yasmramos.warmup.core.lifecycle.LifecycleCallbacks;
 import io.github.yasmramos.warmup.core.scope.Scope;
@@ -17,6 +18,7 @@ import io.github.yasmramos.warmup.core.scope.Scope;
  * 
  * @param <T> the bean type
  */
+@Internal
 public class ResolvedBeanDefinition<T> {
     
     /** The original immutable bean definition */
