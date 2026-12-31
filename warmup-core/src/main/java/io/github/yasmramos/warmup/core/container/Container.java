@@ -166,6 +166,7 @@ public class Container implements HotReloadCapable, AutoCloseable {
      */
     private final boolean autoDiscoverFactories;
     private final PropertyResolver propertyResolver;
+    private final ValueResolver valueResolver;
     private final String[] activeProfiles;
 
     /**
@@ -327,6 +328,7 @@ public class Container implements HotReloadCapable, AutoCloseable {
         this.autoDiscoverFactories = config.autoDiscoverFactories();
         this.metricsEnabled = config.metricsEnabled();
         this.propertyResolver = config.propertyResolver();
+        this.valueResolver = new ValueResolver(this.propertyResolver);
         this.activeProfiles = config.activeProfiles() != null ? config.activeProfiles() : new String[0];
         this.devMode = config.devMode();
         this.warmupSemaphore = new Semaphore(config.maxPendingCompilations());
@@ -2324,7 +2326,7 @@ public class Container implements HotReloadCapable, AutoCloseable {
                     } else {
                         // @Value placeholder: the constructor parameter type drives the
                         // conversion (e.g. List for a comma separated value string).
-                        depClasses[depIndex++] = valueTargetType(definition, i);
+                        depClasses[depIndex++] = valueResolver.targetType(definition, i);
                     }
                 }
                 case BEAN -> {
@@ -2488,18 +2490,13 @@ public class Container implements HotReloadCapable, AutoCloseable {
                 // @Value placeholders and typed collections are configuration values, not bean
                 // names: resolve them through the PropertyResolver with the declared injection
                 // type driving any string→collection conversion.
-                if (propertyResolver == null) {
-                    throw new IllegalStateException(
-                            "PropertyResolver not configured but @Value dependency found in bean '"
-                            + definition.name() + "'. Use Warmup.builder().propertySource(...) to configure."
-                    );
-                }
+                valueResolver.requireConfigured(definition.name());
                 if (kind == InjectionPoint.Kind.TYPED_VALUE) {
-                    deps[depIndex++] = resolveTypedValueDependency(point.name());
+                    deps[depIndex++] = valueResolver.resolveTyped(point.name());
                 } else {
                     ValueDependency valueDep = dep instanceof ValueDependency vd
-                            ? vd : new ValueDependency(point.name(), valueTargetType(definition, i));
-                    deps[depIndex++] = resolveValueDependency(valueDep);
+                            ? vd : new ValueDependency(point.name(), valueResolver.targetType(definition, i));
+                    deps[depIndex++] = valueResolver.resolve(valueDep);
                 }
                 depIndices[i] = -2; // value dependencies have no bean index
             } else {
@@ -2573,18 +2570,13 @@ public class Container implements HotReloadCapable, AutoCloseable {
                 // Typed @Value collection or @Value placeholder on a field/setter: resolve via
                 // the PropertyResolver, deriving the target type from the reflected
                 // field/setter parameter when the token is not already a typed marker.
-                if (propertyResolver == null) {
-                    throw new IllegalStateException(
-                            "PropertyResolver not configured but @Value dependency found in bean '"
-                            + definition.name() + "'. Use Warmup.builder().propertySource(...) to configure."
-                    );
-                }
+                valueResolver.requireConfigured(definition.name());
                 if (kind == InjectionPoint.Kind.TYPED_VALUE) {
-                    resolvedDep = resolveTypedValueDependency(depName);
+                    resolvedDep = valueResolver.resolveTyped(depName);
                 } else {
                     ValueDependency valueDep = dep instanceof ValueDependency vd
-                            ? vd : new ValueDependency(depName, valueTargetType(definition, i));
-                    resolvedDep = resolveValueDependency(valueDep);
+                            ? vd : new ValueDependency(depName, valueResolver.targetType(definition, i));
+                    resolvedDep = valueResolver.resolve(valueDep);
                     depName = valueDep.expression();
                 }
             } else {
@@ -2613,204 +2605,6 @@ public class Container implements HotReloadCapable, AutoCloseable {
      */
     private void injectDependency(Object instance, Class<?> beanType, Object dependency, int depIndex) {
         InjectionPlan.of(beanType).inject(instance, depIndex, dependency);
-    }
-
-    /**
-     * Resolves a ValueDependency to its typed value using the PropertyResolver.
-     *
-     * @param valueDep the value dependency to resolve
-     * @return the resolved and converted value
-     */
-    @SuppressWarnings("unchecked")
-    private Object resolveValueDependency(ValueDependency valueDep) {
-        String expression = valueDep.expression();
-        Class<?> targetType = valueDep.targetType();
-
-        // String -> collection conversion for @Value List<String>, Set<String>, etc.
-        CollectionDependency.Kind kind = CollectionDependency.kindOfType(targetType);
-        if (kind != null) {
-            return splitValueIntoCollection(
-                    targetType, kind, propertyResolver.resolveString(expression), String.class);
-        }
-
-        if (targetType == String.class) {
-            return propertyResolver.resolveString(expression);
-        } else if (targetType == int.class || targetType == Integer.class) {
-            return propertyResolver.resolveInt(expression);
-        } else if (targetType == long.class || targetType == Long.class) {
-            return propertyResolver.resolveLong(expression);
-        } else if (targetType == boolean.class || targetType == Boolean.class) {
-            return propertyResolver.resolveBoolean(expression);
-        } else if (targetType == double.class || targetType == Double.class) {
-            return propertyResolver.resolveDouble(expression);
-        } else if (targetType.isEnum()) {
-            return propertyResolver.resolveEnum(expression, (Class<Enum>) targetType);
-        } else {
-            // Default to String resolution
-            return propertyResolver.resolveString(expression);
-        }
-    }
-
-    /**
-     * Splits a comma separated configuration value into the declared collection
-     * type.
-     *
-     * <p>
-     * For example {@code @Value("${app.ports}") List<String>} with the property
-     * {@code app.ports = "8080, 8081"} yields {@code ["8080", "8081"]}. The
-     * declared raw type is honoured ({@code LinkedList}, {@code TreeSet},
-     * {@code Deque}, ...).</p>
-     *
-     * <p>
-     * When {@code elementType} is not {@link String} each trimmed element is
-     * converted to that type ({@code @Value List<Integer>} yields
-     * {@code [8080, 8081]}). This is what the {@link TypedValueDependency}
-     * marker encodes; plain {@code @Value} expressions keep {@code String}
-     * elements.</p>
-     *
-     * @param targetType the declared raw collection type
-     * @param kind the collection kind
-     * @param raw the resolved property value
-     * @param elementType the element type to convert each split value to
-     * @return a mutable collection of the declared type containing the
-     * converted elements
-     */
-    @SuppressWarnings("unchecked")
-    private Object splitValueIntoCollection(Class<?> targetType, CollectionDependency.Kind kind,
-            String raw, Class<?> elementType) {
-        Object container = CollectionDependency.newContainer(targetType, kind);
-        if (raw != null && !raw.isBlank()) {
-            for (String part : raw.split(",", -1)) {
-                String trimmed = part.trim();
-                if (!trimmed.isEmpty()) {
-                    ((Collection<Object>) container).add(convertElement(trimmed, elementType));
-                }
-            }
-        }
-        return container;
-    }
-
-    /**
-     * Resolves a typed {@code @Value} collection dependency encoded as a
-     * {@link TypedValueDependency} marker.
-     *
-     * <p>
-     * Reads the declared raw collection type and element type back out of the
-     * marker, resolves the placeholder expression through the
-     * {@code PropertyResolver} and splits the resulting string into a
-     * collection of converted elements.</p>
-     *
-     * @param marker the dependency name produced by the annotation processor
-     * @return a mutable collection of the declared type with converted elements
-     */
-    private Object resolveTypedValueDependency(String marker) {
-        Class<?> declaredType = TypedValueDependency.loadType(TypedValueDependency.declaredTypeOf(marker));
-        Class<?> elementType = TypedValueDependency.loadType(TypedValueDependency.elementOf(marker));
-        CollectionDependency.Kind kind = CollectionDependency.kindOfType(declaredType);
-        String raw = propertyResolver.resolveString(TypedValueDependency.expressionOf(marker));
-        if (kind == null) {
-            // The declared type is not a supported collection: fall back to the raw string.
-            return raw;
-        }
-        return splitValueIntoCollection(declaredType, kind, raw, elementType);
-    }
-
-    /**
-     * Converts a single configuration value to the requested element type.
-     *
-     * <p>
-     * Supports {@code String}, the eight boxed primitives, their numeric
-     * wrappers' wider relatives ({@code BigInteger}, {@code BigDecimal}) and
-     * enums. Unknown types fall back to the raw string.</p>
-     *
-     * @param value the trimmed configuration value
-     * @param elementType the requested element type
-     * @return the converted value
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private Object convertElement(String value, Class<?> elementType) {
-        if (elementType == null || elementType == String.class || elementType == Object.class) {
-            return value;
-        }
-        if (elementType == Integer.class || elementType == int.class) {
-            return Integer.valueOf(value);
-        }
-        if (elementType == Long.class || elementType == long.class) {
-            return Long.valueOf(value);
-        }
-        if (elementType == Boolean.class || elementType == boolean.class) {
-            return Boolean.valueOf(value);
-        }
-        if (elementType == Double.class || elementType == double.class) {
-            return Double.valueOf(value);
-        }
-        if (elementType == Float.class || elementType == float.class) {
-            return Float.valueOf(value);
-        }
-        if (elementType == Short.class || elementType == short.class) {
-            return Short.valueOf(value);
-        }
-        if (elementType == Byte.class || elementType == byte.class) {
-            return Byte.valueOf(value);
-        }
-        if (elementType == Character.class || elementType == char.class) {
-            return value.isEmpty() ? null : value.charAt(0);
-        }
-        if (elementType == java.math.BigInteger.class) {
-            return new java.math.BigInteger(value);
-        }
-        if (elementType == java.math.BigDecimal.class) {
-            return new java.math.BigDecimal(value);
-        }
-        if (elementType.isEnum()) {
-            return Enum.valueOf((Class<? extends Enum>) elementType, value);
-        }
-        return value;
-    }
-
-    /**
-     * Best-effort target type for a {@code @Value} dependency at the given
-     * dependency index.
-     *
-     * <p>
-     * Constructor parameters come first in the dependency array, followed by
-     * {@code @Inject} / {@code @Value} fields and single-argument
-     * {@code @Inject} setters. Only the erased type is needed, because it
-     * drives string→collection conversion ({@code List} vs {@code String}).
-     * Falls back to {@link String} when the index cannot be mapped.</p>
-     *
-     * @param definition the owning bean definition
-     * @param depIndex the dependency index
-     * @return the erased injection type driving value conversion
-     */
-    private Class<?> valueTargetType(BeanDefinition<?> definition, int depIndex) {
-        Class<?> beanType = definition.type();
-
-        for (java.lang.reflect.Constructor<?> ctor : beanType.getDeclaredConstructors()) {
-            Class<?>[] params = ctor.getParameterTypes();
-            if (depIndex < params.length) {
-                return params[depIndex];
-            }
-        }
-
-        int count = 0;
-        for (java.lang.reflect.Field field : beanType.getDeclaredFields()) {
-            if (field.isAnnotationPresent(Inject.class) || field.isAnnotationPresent(Value.class)) {
-                if (count == depIndex) {
-                    return field.getType();
-                }
-                count++;
-            }
-        }
-        for (java.lang.reflect.Method method : beanType.getDeclaredMethods()) {
-            if (method.isAnnotationPresent(Inject.class) && method.getParameterCount() == 1) {
-                if (count == depIndex) {
-                    return method.getParameterTypes()[0];
-                }
-                count++;
-            }
-        }
-        return String.class;
     }
 
     /**

@@ -583,7 +583,7 @@ Rule: if an agent sees a P2 issue, label it 0.2.0 and do not implement it.
 
 10.10. Do not create God Classes
 
-    ❌ Container with >1500 lines (it is already at 2933).
+    ❌ Container with >1500 lines (it is at 2727 after the ValueResolver extraction).
 
     ❌ WarmupProcessor with >1000 lines (it is already at 1976).
 
