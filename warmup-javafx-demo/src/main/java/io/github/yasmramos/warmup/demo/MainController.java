@@ -17,8 +17,8 @@ import javafx.scene.control.TextField;
         css = "/io/github/yasmramos/warmup/demo/demo.css")
 public class MainController {
 
-    // Package-private: the generated factory writes this field directly, which
-    // is why the processor rejects private @Inject fields.
+    // Package-private keeps the demo readable; a private field would work too,
+    // since the processor emits an accessor that writes it through a VarHandle.
     @Inject
     GreetingService greetingService;
 
