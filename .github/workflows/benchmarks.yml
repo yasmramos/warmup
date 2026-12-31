@@ -5,9 +5,17 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+# A push to main supersedes the previous benchmark run: numbers from an older
+# commit are not interesting once a newer one exists, and the full suite takes
+# long enough to occupy a runner for the better part of an hour.
+concurrency:
+  group: benchmarks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   benchmark:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
 
     steps:
     - name: Checkout code
@@ -27,9 +35,14 @@ jobs:
       run: mvn -B -DskipTests package -pl warmup-benchmarks
 
     - name: Run All Benchmarks
+      env:
+        # A push is a smoke signal: a few short iterations catch a benchmark that
+        # broke or a regression of several orders of magnitude. Numbers worth
+        # publishing come from a manual dispatch, which runs the full set.
+        JMH_ARGS: ${{ github.event_name == 'workflow_dispatch' && '' || '-wi 1 -i 2 -w 1s -r 1s' }}
       run: |
         echo "=== Running All Warmup Benchmarks ==="
-        java -jar warmup-benchmarks/target/benchmarks.jar > benchmark-full-log.txt 2>&1 || true
+        java -jar warmup-benchmarks/target/benchmarks.jar $JMH_ARGS > benchmark-full-log.txt 2>&1 || true
         
         # Extract only the benchmark results section (from "Benchmark" to "Run complete")
         awk '/^Benchmark/,/Run complete/' benchmark-full-log.txt > benchmark-results.txt
