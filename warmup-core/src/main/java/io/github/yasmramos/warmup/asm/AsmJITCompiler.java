@@ -7,7 +7,7 @@ import io.github.yasmramos.warmup.core.jit.JITCompiler;
 import org.objectweb.asm.*;
 
 import java.lang.invoke.MethodHandles;
-import java.lang.reflect.InvocationTargetException;
+import java.lang.invoke.MethodType;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.concurrent.*;
@@ -75,20 +75,27 @@ public class AsmJITCompiler implements JITCompiler {
                 MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(beanClass, MethodHandles.lookup());
 
                 // Define as hidden class
-                Class<?> factoryClass = lookup.defineHiddenClass(bytecode, true, MethodHandles.Lookup.ClassOption.NESTMATE).lookupClass();
+                MethodHandles.Lookup factoryLookup =
+                        lookup.defineHiddenClass(bytecode, true, MethodHandles.Lookup.ClassOption.NESTMATE);
 
-                // Instantiate the factory
-                CompiledFactory<T> result = (CompiledFactory<T>) factoryClass.getDeclaredConstructor().newInstance();
+                // Instantiate the factory through a method handle: the generated class is
+                // ours, so no reflective invocation is needed to create it.
+                CompiledFactory<T> result = (CompiledFactory<T>) factoryLookup
+                        .findConstructor(factoryLookup.lookupClass(), MethodType.methodType(void.class))
+                        .invoke();
 
                 // Track hidden class reference for potential unload tracking
-                hiddenClasses.put(beanClass, factoryClass);
+                hiddenClasses.put(beanClass, factoryLookup.lookupClass());
 
                 successfulCompilations.incrementAndGet();
                 totalCompilationTimeNs.addAndGet(System.nanoTime() - startTime);
 
                 return result;
-            } catch (IllegalAccessException | IllegalArgumentException | InstantiationException | NoSuchMethodException | InvocationTargetException e) {
+            } catch (Throwable e) {
                 failedCompilations.incrementAndGet();
+                if (e instanceof Error error) {
+                    throw error;
+                }
                 throw new RuntimeException("Failed to compile factory for " + beanClass.getName(), e);
             }
         });
@@ -110,12 +117,12 @@ public class AsmJITCompiler implements JITCompiler {
                 || java.lang.reflect.Modifier.isAbstract(modifiers)) {
             return false;
         }
-        for (java.lang.reflect.Constructor<?> constructor : beanClass.getDeclaredConstructors()) {
-            if (Arrays.equals(constructor.getParameterTypes(), dependencyClasses)) {
-                return true;
-            }
+        try {
+            beanClass.getDeclaredConstructor(dependencyClasses);
+            return true;
+        } catch (NoSuchMethodException e) {
+            return false;
         }
-        return false;
     }
 
     @Override

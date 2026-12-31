@@ -1,17 +1,21 @@
 package io.github.yasmramos.warmup.core.registry;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Encodes an injection point that resolves to <em>all</em> beans of a given type
@@ -220,14 +224,54 @@ public final class CollectionDependency {
         return null;
     }
 
+    /**
+     * Creates a collection of a concrete declared type without reflective invocation.
+     *
+     * <p>Only JDK implementations are supported: instantiating an arbitrary user type would
+     * require reflection, which Warmup deliberately avoids on the resolution path.</p>
+     *
+     * @param type the concrete declared collection type
+     * @return a new, empty container of that exact type
+     * @throws IllegalStateException when the type is not a supported JDK collection
+     */
     private static Object newInstanceOf(Class<?> type) {
-        try {
-            Constructor<?> constructor = type.getDeclaredConstructor();
-            constructor.setAccessible(true);
-            return constructor.newInstance();
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return null;
+        if (type == ArrayList.class) {
+            return new ArrayList<>();
         }
+        if (type == LinkedList.class) {
+            return new LinkedList<>();
+        }
+        if (type == CopyOnWriteArrayList.class) {
+            return new CopyOnWriteArrayList<>();
+        }
+        if (type == HashSet.class) {
+            return new HashSet<>();
+        }
+        if (type == LinkedHashSet.class) {
+            return new LinkedHashSet<>();
+        }
+        if (type == TreeSet.class) {
+            return new TreeSet<>();
+        }
+        if (type == ArrayDeque.class) {
+            return new ArrayDeque<>();
+        }
+        if (type == ConcurrentHashMap.class) {
+            return new ConcurrentHashMap<>();
+        }
+        if (type == HashMap.class) {
+            return new HashMap<>();
+        }
+        if (type == LinkedHashMap.class) {
+            return new LinkedHashMap<>();
+        }
+        if (type == TreeMap.class) {
+            return new TreeMap<>();
+        }
+        throw new IllegalStateException(
+                "Cannot create a collection of concrete type '" + type.getName() + "'. Declare the "
+                        + "collection interface (List, Set, Queue, Map) or a supported JDK implementation; "
+                        + "Warmup does not instantiate arbitrary types reflectively.");
     }
 
     private static String[] partsOf(String name) {
