@@ -43,6 +43,15 @@ public class ResolvedBeanDefinition<T> {
     
     /** Pre-computed flag: true if this bean is PROTOTYPE scope, false otherwise */
     private final boolean isPrototype;
+
+    /** Pre-computed flag: true if this bean is SINGLETON scope, false otherwise */
+    private final boolean isSingleton;
+
+    /** Pre-computed flag: true if any injection point is deferred (@Lazy) */
+    private final boolean hasDeferredDependencies;
+
+    /** Pre-computed flag: true if the definition declares an @PostConstruct callback */
+    private final boolean hasOnInit;
     
     /** Pre-computed flag: true if this bean has pending warmup, false otherwise */
     private volatile boolean hasPendingWarmup = false;
@@ -80,6 +89,22 @@ public class ResolvedBeanDefinition<T> {
     public ResolvedBeanDefinition(BeanDefinition<T> definition) {
         this.definition = definition;
         this.isPrototype = definition != null && definition.scope() == Scope.PROTOTYPE;
+        this.isSingleton = definition != null && definition.scope() == Scope.SINGLETON;
+        this.hasDeferredDependencies = computeHasDeferredDependencies(definition);
+        this.hasOnInit = definition != null && definition.lifecycle() != null
+                && definition.lifecycle().onInit() != null;
+    }
+
+    private static boolean computeHasDeferredDependencies(BeanDefinition<?> definition) {
+        if (definition == null) {
+            return false;
+        }
+        for (InjectionPoint point : definition.injectionPoints()) {
+            if (point.deferred()) {
+                return true;
+            }
+        }
+        return false;
     }
     
     /**
@@ -93,6 +118,9 @@ public class ResolvedBeanDefinition<T> {
         this.definition = definition;
         this.resolvedIndex = index;
         this.isPrototype = definition.scope() == Scope.PROTOTYPE;
+        this.isSingleton = definition.scope() == Scope.SINGLETON;
+        this.hasDeferredDependencies = computeHasDeferredDependencies(definition);
+        this.hasOnInit = definition.lifecycle() != null && definition.lifecycle().onInit() != null;
     }
     
     /**
@@ -376,6 +404,33 @@ public class ResolvedBeanDefinition<T> {
      */
     public boolean isNotFound() {
         return this.definition == null;
+    }
+
+    /**
+     * Returns whether this bean is SINGLETON scoped.
+     *
+     * @return true for singletons
+     */
+    public boolean isSingleton() {
+        return isSingleton;
+    }
+
+    /**
+     * Returns whether any injection point of this bean is deferred ({@code @Lazy}).
+     *
+     * @return true when the bean needs a deferred-injection pass after creation
+     */
+    public boolean hasDeferredDependencies() {
+        return hasDeferredDependencies;
+    }
+
+    /**
+     * Returns whether the bean declares an {@code @PostConstruct} callback.
+     *
+     * @return true when an initialization callback must run after creation
+     */
+    public boolean hasOnInit() {
+        return hasOnInit;
     }
 }
 
