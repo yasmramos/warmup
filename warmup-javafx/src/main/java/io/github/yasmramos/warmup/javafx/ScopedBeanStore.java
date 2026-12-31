@@ -2,6 +2,9 @@ package io.github.yasmramos.warmup.javafx;
 
 import io.github.yasmramos.warmup.annotations.PreDestroy;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -25,12 +28,30 @@ import java.util.concurrent.atomic.AtomicBoolean;
 final class ScopedBeanStore implements AutoCloseable {
 
     private static final System.Logger LOG = System.getLogger(ScopedBeanStore.class.getName());
-    private static final ClassValue<List<Method>> PRE_DESTROY_METHODS = new ClassValue<>() {
+    private static final ClassValue<List<PreDestroyInvoker>> PRE_DESTROY_METHODS = new ClassValue<>() {
         @Override
-        protected List<Method> computeValue(Class<?> type) {
+        protected List<PreDestroyInvoker> computeValue(Class<?> type) {
             return findPreDestroyMethods(type);
         }
     };
+
+    /**
+     * A {@code @PreDestroy} method resolved once per class.
+     *
+     * <p>The handle is what gets invoked; the reflective {@link Method} is kept
+     * only for classes whose module does not open their package to Warmup, in
+     * which case {@code privateLookupIn} fails and the old path runs.</p>
+     */
+    private record PreDestroyInvoker(MethodHandle handle, Method method) {
+
+        void invoke(Object bean) throws Throwable {
+            if (handle != null) {
+                handle.invoke(bean);
+            } else {
+                method.invoke(bean);
+            }
+        }
+    }
 
     private final Map<String, Object> beans = new LinkedHashMap<>();
     private final AtomicBoolean destroyed = new AtomicBoolean();
@@ -91,7 +112,7 @@ final class ScopedBeanStore implements AutoCloseable {
             return;
         }
 
-        List<Method> methods = PRE_DESTROY_METHODS.get(bean.getClass());
+        List<PreDestroyInvoker> methods = PRE_DESTROY_METHODS.get(bean.getClass());
 
         if (methods.isEmpty()) {
             if (bean instanceof AutoCloseable closeable) {
@@ -105,18 +126,23 @@ final class ScopedBeanStore implements AutoCloseable {
             return;
         }
 
-        for (Method method : methods) {
+        for (PreDestroyInvoker invoker : methods) {
             try {
-                method.invoke(bean);
-            } catch (ReflectiveOperationException | RuntimeException e) {
+                invoker.invoke(bean);
+            } catch (RuntimeException | ReflectiveOperationException e) {
                 LOG.log(System.Logger.Level.WARNING,
                         "Exception while invoking @PreDestroy on " + bean.getClass().getName(), e);
+            } catch (Error e) {
+                throw e;
+            } catch (Throwable checked) {
+                LOG.log(System.Logger.Level.WARNING,
+                        "Exception while invoking @PreDestroy on " + bean.getClass().getName(), checked);
             }
         }
     }
 
-    private static List<Method> findPreDestroyMethods(Class<?> type) {
-        List<Method> methods = new ArrayList<>();
+    private static List<PreDestroyInvoker> findPreDestroyMethods(Class<?> type) {
+        List<PreDestroyInvoker> methods = new ArrayList<>();
         Set<String> seenSignatures = new HashSet<>();
         for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
             List<Method> declared = new ArrayList<>();
@@ -139,12 +165,13 @@ final class ScopedBeanStore implements AutoCloseable {
             declared.sort(Comparator.comparing(Method::getName));
             for (Method method : declared) {
                 try {
-                    if (!method.trySetAccessible()) {
+                    MethodHandle handle = preDestroyHandle(method);
+                    if (handle == null && !method.trySetAccessible()) {
                         LOG.log(System.Logger.Level.WARNING,
                                 "Cannot access @PreDestroy method " + method + "; skipping");
                         continue;
                     }
-                    methods.add(method);
+                    methods.add(new PreDestroyInvoker(handle, method));
                 } catch (SecurityException e) {
                     LOG.log(System.Logger.Level.WARNING,
                             "Cannot access @PreDestroy method " + method + "; skipping", e);
@@ -152,5 +179,16 @@ final class ScopedBeanStore implements AutoCloseable {
             }
         }
         return Collections.unmodifiableList(methods);
+    }
+
+    private static MethodHandle preDestroyHandle(Method method) {
+        try {
+            MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(
+                    method.getDeclaringClass(), MethodHandles.lookup());
+            return lookup.findVirtual(method.getDeclaringClass(), method.getName(),
+                    MethodType.methodType(void.class));
+        } catch (IllegalAccessException | NoSuchMethodException notAvailable) {
+            return null;
+        }
     }
 }
