@@ -1,5 +1,7 @@
 package io.github.yasmramos.warmup.core.jit;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.VarHandle;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import org.junit.jupiter.api.Test;
@@ -61,5 +63,49 @@ class AccessorSupportTest {
         Method method = AccessorSupport.method(Target.class, "explode");
         Target target = new Target();
         assertThrows(IllegalStateException.class, () -> AccessorSupport.invoke(method, target));
+    }
+
+    @Test
+    void varHandle_andSet_writePrivateFieldWithoutReflection() {
+        VarHandle handle = AccessorSupport.varHandle(Target.class, "text", String.class);
+        Target target = new Target();
+        AccessorSupport.set(handle, target, "through-a-handle");
+        assertEquals("through-a-handle", target.text);
+    }
+
+    @Test
+    void varHandle_andSet_writePrivatePrimitiveField() {
+        VarHandle handle = AccessorSupport.varHandle(Target.class, "number", int.class);
+        Target target = new Target();
+        AccessorSupport.set(handle, target, 42);
+        assertEquals(42, target.number);
+    }
+
+    @Test
+    void methodHandle_andInvoke_callPrivateMethodWithBoxedArguments() {
+        MethodHandle handle = AccessorSupport.methodHandle(Target.class, "accept", String.class, int.class);
+        Target target = new Target();
+        AccessorSupport.invoke(handle, target, "hello", 7);
+        assertEquals("hello", target.text);
+        assertEquals(7, target.number);
+    }
+
+    @Test
+    void methodHandle_andInvoke_propagateRuntimeExceptionFromTarget() {
+        MethodHandle handle = AccessorSupport.methodHandle(Target.class, "explode");
+        Target target = new Target();
+        assertThrows(IllegalStateException.class, () -> AccessorSupport.invoke(handle, target));
+    }
+
+    @Test
+    void varHandle_unknownName_throws() {
+        assertThrows(ExceptionInInitializerError.class,
+                () -> AccessorSupport.varHandle(Target.class, "missing", String.class));
+    }
+
+    @Test
+    void methodHandle_unknownName_throws() {
+        assertThrows(ExceptionInInitializerError.class,
+                () -> AccessorSupport.methodHandle(Target.class, "missing"));
     }
 }
