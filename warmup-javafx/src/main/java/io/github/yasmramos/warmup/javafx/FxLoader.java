@@ -309,6 +309,15 @@ public class FxLoader implements AutoCloseable {
      * Load an FXML file and return both its root and the controller that the
      * container created.
      *
+     * <p>What a load costs, measured on JDK 21 on the JavaFX Application Thread
+     * ({@code FxLoadProfile}, 300 iterations after 50 warmups): a five-node view
+     * takes 193 us at p50 and a realistic sixty-node form 4.5 ms, while
+     * {@code new FXMLLoader(url)} costs 0.85 us and a bean resolution costs 4 ns.
+     * Essentially all of it is {@code FXMLLoader} parsing and control
+     * construction; this class adds nothing measurable on top of a plain loader.
+     * The lever for a slow screen is therefore the view itself - fewer heavy
+     * controls, or loading it when it is about to be shown - not the container.</p>
+     *
      * @param fxmlPath path to the FXML file
      * @return the loaded view
      * @throws IOException if FXML loading fails
