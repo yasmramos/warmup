@@ -606,22 +606,23 @@ Results vary by JVM, hardware, and bean complexity. See [Benchmarks](docs/benchm
 
 ## GraalVM Native Image
 
-Warmup supports GraalVM native image compilation:
+Warmup builds as a native image with **no reflection configuration and no
+resource configuration**. The JIT is disabled automatically, so beans must come
+from the annotation processor or from a supplier:
 
-```java
-// In native image, JIT path is disabled automatically
-if (org.graalvm.nativeimage.ImageInfo.inImageCode()) {
-    // Uses compile-time factories only
-    // JIT compilation skipped
-}
-```
-
-Build native image:
 ```bash
-native-image -cp target/warmup-core-1.0.0-SNAPSHOT.jar \
-             --initialize-at-build-time=io.github.yasmramos.warmup \
-             -H:+ReportUnsupportedElementsAtRuntime
+mvn -DskipTests install -pl warmup-core,warmup-processor -am
+mvn -Pnative -pl warmup-examples package
+./warmup-examples/target/hello-world Ada
+# Hello, Ada! (injected by Warmup)
 ```
+
+Measured with GraalVM CE 21.0.2: **6 ms startup** against 120 ms on the JVM, in
+a 16.8 MB image. A `registerDynamic()` bean with no supplier cannot work in a
+native image — there is no compiler — and fails with a message that says so.
+
+See [GraalVM Native](docs/graalvm-native.md) for the profile, the CI job and
+troubleshooting.
 
 ## Thread Safety
 

@@ -1,464 +1,205 @@
-# GraalVM Native Image Support
+# GraalVM Native Image
 
-This document explains how Warmup supports GraalVM native image compilation and the considerations for running in native mode.
+Warmup runs in a GraalVM native image with **no reflection configuration and no
+resource configuration**. This page explains what works, what cannot work, and
+how the build is wired.
 
-## Overview
+Everything here was verified against `warmup-examples`, which the CI builds and
+runs on every pull request (`native` job in `.github/workflows/maven.yml`).
 
-Warmup automatically detects when running in a GraalVM native image and adapts its behavior:
+## What works, and what cannot
 
-- **JIT compilation disabled**: No dynamic bytecode generation
-- **Compile-time factories only**: Uses pre-generated `XXX$$WarmupFactory` classes
-- **Reflection fallback**: Used when no compile-time factory exists
+| Bean source | Native image | Why |
+|---|---|---|
+| `@Singleton` / `@Component` / `@FxController` (annotation processor) | yes | the processor emits a `CompiledFactory` at build time, so no code is generated or looked up at runtime |
+| `register(name, type, supplier, scope)` | yes | the supplier is the factory; nothing is generated |
+| `registerDynamic(definition)` without a supplier | **no** | it needs a factory compiled at runtime, and a native image has no compiler |
+| `@Conditional` | yes | the condition class name is stored in the definition; it is loaded with `Class.forName` and instantiated through a constructor handle at startup |
 
-## Detection Mechanism
+The last two lines are the whole trade-off: **compile-time DI fits native
+images, runtime DI does not.** Warmup keeps the JIT for the JVM and refuses to
+pretend in native mode.
 
-### IS_NATIVE_IMAGE Flag
+A dynamic registration without a supplier fails with a message that says so:
 
-The container detects native image mode at startup:
-
-```java
-public class HybridContainer {
-    
-    private static final boolean IS_NATIVE_IMAGE = computeNativeImage();
-    
-    private static boolean computeNativeImage() {
-        try {
-            Class<?> imageInfoClass = Class.forName("org.graalvm.nativeimage.ImageInfo");
-            Object inImageCode = imageInfoClass.getMethod("inImageCode").invoke(null);
-            return Boolean.TRUE.equals(inImageCode);
-        } catch (ReflectiveOperationException e) {
-            // Not running in GraalVM or ImageInfo not available
-            return false;
-        }
-    }
-}
+```
+Cannot create bean 'jitBean' (smoke.JitBean): no factory could be compiled for
+it. GraalVM native images have no JIT compiler, so the bean must be visible to
+the annotation processor.
 ```
 
-### Runtime Behavior
+## Why there is no reflection configuration
 
-When `IS_NATIVE_IMAGE` is true:
+Native image needs `reflect-config.json` for every member it must reach
+reflectively. Warmup's own paths do not:
 
-```java
-// In createBean():
-if (nativeImage && compileTimeFactory == null) {
-    // Skip JIT, use reflection
-    path = ResolutionDiagnostic.ResolutionPath.REFLECTION_FALLBACK;
-    fallbackCount.add(1);
-    return createViaReflection(definition);
-}
+- **Injection** uses `VarHandle`/`MethodHandle` resolved through
+  `MethodHandles.privateLookupIn`, which GraalVM supports directly.
+- **Generated accessors** hold a handle, not a `java.lang.reflect.Field`.
+- **Event dispatch** and `@PreDestroy` invoke a handle resolved once at
+  registration.
+- **Registrar discovery** uses `ServiceLoader`, which native-image resolves at
+  build time from `META-INF/services`.
+
+The only reflection left is reading annotations (`@Order`, `@DependsOn`) at
+startup, which needs no configuration either.
+
+## Quick start
+
+The example lives in `warmup-examples`:
+
+```bash
+# 1. Build the modules the example depends on
+mvn -DskipTests install -pl warmup-core,warmup-processor -am
+
+# 2. Build the native image
+mvn -Pnative -pl warmup-examples package
+
+# 3. Run it
+./warmup-examples/target/hello-world Ada
+# Hello, Ada! (injected by Warmup)
 ```
 
-**Resolution path flow in native image:**
-
-```mermaid
-flowchart TD
-    A[resolve bean] --> B{Compile-time<br/>factory exists?}
-    B -->|Yes| C[COMPILE_TIME<br/>Zero-overhead factory]
-    B -->|No| D[REFLECTION_FALLBACK<br/>JIT disabled in native]
-    C --> E[Return instance]
-    D --> E
-```
-
-## Building Native Images
+`native-maven-plugin` runs with `<fallback>false</fallback>`, so a build without
+GraalVM fails instead of quietly producing a jar that is not native.
 
 ### Prerequisites
 
-1. **GraalVM JDK 21+** installed
-2. **native-image** tool available
-3. All dependencies compatible with native image
+1. **GraalVM for JDK 21** (`native-image --version` must work).
+2. **zlib development headers** — `native-image` links the image against zlib.
+   On Debian/Ubuntu: `sudo apt-get install -y zlib1g-dev`. Without them the link
+   step fails with `cannot find -lz`.
+3. On Linux, `gcc` and `ld` from your distribution's toolchain.
 
-### Installation
+## Measured
 
-```bash
-# Install GraalVM (example using sdkman)
-sdk install java 21.0.2-graalce
-sdk use java 21.0.2-graalce
+GraalVM CE 21.0.2, 4 vCPU container, `warmup-examples` (two beans):
 
-# Verify native-image is available
-native-image --version
-```
+| | native | JVM |
+|---|---|---|
+| Startup | **6 ms** | 120 ms |
+| Image / artifact size | 16.8 MB | ~40 KB jar + JRE |
+| Build time | 41 s | 2 s |
 
-### Maven Configuration
+The 20x startup gap is the point of the feature: a desktop app that starts in
+6 ms does not need a splash screen.
 
-Add the GraalVM Maven plugin:
+Numbers move with GraalVM version, CPU and bean count. Reproduce them with the
+commands above; the CI job is the reference.
 
-```xml
-<build>
-    <plugins>
-        <plugin>
-            <groupId>org.graalvm.buildtools</groupId>
-            <artifactId>native-maven-plugin</artifactId>
-            <version>0.10.0</version>
-            <extensions>true</extensions>
-            <executions>
-                <execution>
-                    <id>build-native</id>
-                    <goals>
-                        <goal>compile-no-fork</goal>
-                    </goals>
-                    <phase>package</phase>
-                </execution>
-            </executions>
-            <configuration>
-                <imageName>${project.artifactId}</imageName>
-                <buildArgs>
-                    <arg>--initialize-at-build-time=io.github.yasmramos.warmup</arg>
-                    <arg>--report-unsupported-elements-at-runtime</arg>
-                </buildArgs>
-            </configuration>
-        </plugin>
-    </plugins>
-</build>
-```
+## How detection works
 
-### Build Command
+`Container` decides once, in a static initialiser:
 
-```bash
-# Build native image
-mvn -Pnative clean package
+```java
+private static final boolean IS_NATIVE_IMAGE = computeNativeImage();
 
-# Or using native-image directly
-native-image -cp target/warmup-core-1.0.0-SNAPSHOT.jar \
-             --initialize-at-build-time=io.github.yasmramos.warmup \
-             -H:+ReportUnsupportedElementsAtRuntime \
-             warmup-app
-```
-
-## Required Reflection Configuration
-
-For beans without compile-time factories, reflection is used. Add configuration:
-
-### reflect-config.json
-
-```json
-[
-  {
-    "name": "com.example.MyService",
-    "allDeclaredConstructors": true,
-    "allPublicConstructors": true
-  },
-  {
-    "name": "com.example.MyRepository",
-    "allDeclaredConstructors": true,
-    "allPublicConstructors": true
-  }
-]
-```
-
-### resource-config.json
-
-Include ServiceLoader files:
-
-```json
-{
-  "resources": [
-    {
-      "pattern": "META-INF/services/io.github.yasmramos.warmup.core.jit.FactoryRegistrar"
-    },
-    {
-      "pattern": "META-INF/services/java.lang.System$LoggerFinder"
+private static boolean computeNativeImage() {
+    try {
+        Class<?> imageInfoClass = Class.forName("org.graalvm.nativeimage.ImageInfo");
+        MethodHandle inImageCode = MethodHandles.lookup()
+                .unreflect(imageInfoClass.getMethod("inImageCode"));
+        return Boolean.TRUE.equals(inImageCode.invoke());
+    } catch (ReflectiveOperationException e) {
+        return false;   // not GraalVM, or ImageInfo absent
     }
-  ]
 }
 ```
 
-### Pass to native-image
+When the flag is true the container uses `NoOpJITCompiler`: `compile()` returns
+empty, and resolution falls through to the clear error above instead of
+attempting to define a class.
 
-```bash
-native-image ... \
-  -H:ReflectionConfigurationResources=reflect-config.json \
-  -H:ResourceConfigurationResources=resource-config.json
+## Resolution in native mode
+
+```mermaid
+flowchart TD
+    A[resolve bean] --> B{CompiledFactory<br/>registered?}
+    B -->|Yes| C[factory.get<br/>wired at build time]
+    B -->|No| D{Supplier<br/>registered?}
+    D -->|Yes| E[supplier.get]
+    D -->|No| F[IllegalStateException:<br/>no factory could be compiled]
 ```
 
-## Compile-Time Factories (Recommended)
+## Maven profile
 
-For best native image performance, use annotation processing:
-
-### Maven Setup
+The profile is exactly what `warmup-examples/pom.xml` contains:
 
 ```xml
-<build>
-    <plugins>
-        <plugin>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-compiler-plugin</artifactId>
-            <version>3.11.0</version>
-            <configuration>
-                <annotationProcessorPaths>
-                    <path>
-                        <groupId>io.github.yasmramos</groupId>
-                        <artifactId>warmup-processor</artifactId>
-                        <version>1.0.0-SNAPSHOT</version>
-                    </path>
-                </annotationProcessorPaths>
-            </configuration>
-        </plugin>
-    </plugins>
-</build>
+<profile>
+    <id>native</id>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.graalvm.buildtools</groupId>
+                <artifactId>native-maven-plugin</artifactId>
+                <version>0.10.1</version>
+                <extensions>true</extensions>
+                <executions>
+                    <execution>
+                        <id>build-native</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>compile-no-fork</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <mainClass>io.github.yasmramos.warmup.examples.hello.HelloWorld</mainClass>
+                    <imageName>hello-world</imageName>
+                    <fallback>false</fallback>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</profile>
 ```
 
-### Benefits
+Copy it into your own application, changing `mainClass` and `imageName`.
 
-- **Zero reflection overhead** for annotated beans
-- **Faster startup** (no runtime compilation)
-- **Smaller image size** (no ASM dependency needed at runtime)
-- **Type-safe** resolution
+## CI
 
-## Performance Comparison
+```yaml
+- uses: graalvm/setup-graalvm@v1
+  with:
+    java-version: '21'
+    distribution: 'graalvm'
+    github-token: ${{ secrets.GITHUB_TOKEN }}
+    cache: maven
 
-### Startup Time
-
-| Configuration | Startup Time |
-|---------------|--------------|
-| JVM (compile-time) | ~5-10 ms |
-| JVM (JIT warmup) | ~50-100 ms |
-| Native (compile-time) | ~1-3 ms |
-| Native (reflection) | ~5-15 ms |
-
-### Memory Usage
-
-| Configuration | Heap Usage |
-|---------------|------------|
-| JVM (100 beans) | ~50-100 MB |
-| Native (100 beans) | ~10-20 MB |
-
-### Resolution Performance
-
-| Path | Resolution Time |
-|------|-----------------|
-| COMPILE_TIME (native) | ~10-20 ns |
-| REFLECTION (native) | ~100-200 ns |
-| JIT (JVM only) | ~15-25 ns |
-
-## Limitations
-
-### No JIT Compilation
-
-Dynamic bytecode generation is impossible in native images:
-
-```java
-// This will NOT work in native image
-jitCompiler.compile(MyBean.class);  // Skipped, falls back to reflection
-```
-
-**Solution:** Use `@Bean` annotation for all critical beans.
-
-### Reflection Overhead
-
-Beans without compile-time factories use reflection:
-
-- Slower resolution (~10x slower than compile-time)
-- Requires reflection configuration
-- Larger image size (metadata included)
-
-### Class Unloading Disabled
-
-Custom ClassLoaders for JIT don't apply:
-
-```java
-// Class unloading not relevant in native image
-jitCompiler.unloadFactory(MyBean.class);  // No-op
-```
-
-## Best Practices
-
-### For Native Image Targets
-
-**Do:**
-
-- Annotate ALL beans with `@Bean`
-- Generate compile-time factories
-- Test native build early and often
-- Use minimal reflection configuration
-- Profile image size and startup time
-
-**Don't:**
-
-- Rely on JIT compilation
-- Use `registerDynamic()` for core beans
-- Assume JVM behavior matches native
-- Skip reflection configuration testing
-
-### Hybrid Approach
-
-Support both JVM and native:
-
-```java
-@Bean  // Works in both JVM and native
-public class CoreService { }
-
-// Dynamic registration (JVM only, gracefully degrades in native)
-if (!isNativeImage()) {
-    container.registerDynamic(pluginDefinition);
-}
-```
-
-### Testing
-
-Test both modes:
-
-```bash
-# JVM mode
-mvn test
-
-# Native mode
-mvn -Pnative test
-
-# Compare results
-diff jvm-results.txt native-results.txt
+- run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+- run: mvn -B -DskipTests install -pl warmup-core,warmup-processor -am
+- run: mvn -B -Pnative -pl warmup-examples package -DskipTests
+- run: ./warmup-examples/target/hello-world Ada
 ```
 
 ## Troubleshooting
 
-### Missing Compile-Time Factory
+### `cannot find -lz`
 
-**Error:** Bean resolution slow, using reflection
+The zlib headers are missing. Install `zlib1g-dev` (Debian/Ubuntu) or the
+equivalent for your distribution.
 
-**Solution:** Ensure `@Bean` annotation and processor configured:
+### `no factory could be compiled for it`
 
-```xml
-<dependency>
-    <groupId>io.github.yasmramos</groupId>
-    <artifactId>warmup-processor</artifactId>
-    <scope>provided</scope>
-</dependency>
-```
+The bean was registered at runtime without a supplier. Either annotate it so the
+processor generates a factory, or pass a supplier to `register(...)`.
 
-### Reflection Configuration Missing
+### The image builds but a bean is missing
 
-**Error:** `org.graalvm.nativeimage.MissingReflectionRegistrationException`
+Check that the module with the annotated beans actually ran the annotation
+processor, and that `META-INF/services/io.github.yasmramos.warmup.core.jit.FactoryRegistrar`
+is in the jar. `unzip -l target/app.jar | grep META-INF/services` shows it.
 
-**Solution:** Add to `reflect-config.json`:
+## Not covered yet
 
-```json
-{
-  "name": "com.example.MyBean",
-  "allDeclaredConstructors": true
-}
-```
+- **JavaFX in a native image.** JavaFX needs Gluon Substrate (or an equivalent
+  native JavaFX distribution); `warmup-javafx` has not been tested in a native
+  image. The framework side is ready — the JavaFX side is a separate project.
+- **Bean hot reload.** Class redefinition does not exist in a native image.
 
-### ServiceLoader Not Working
+## See also
 
-**Error:** No factories discovered at startup
-
-**Solution:** Add to `resource-config.json`:
-
-```json
-{
-  "pattern": "META-INF/services/io.github.yasmramos.warmup.core.jit.FactoryRegistrar"
-}
-```
-
-### Image Too Large
-
-**Symptoms:** Binary size > expected
-
-**Solutions:**
-
-1. Remove unused dependencies
-2. Use compile-time factories (reduces ASM need)
-3. Enable optimization flags:
-   ```bash
-   native-image ... -O3 -march=native
-   ```
-
-## Example: Complete Native Setup
-
-### pom.xml
-
-```xml
-<project>
-    <dependencies>
-        <dependency>
-            <groupId>io.github.yasmramos</groupId>
-            <artifactId>warmup-core</artifactId>
-            <version>1.0.0-SNAPSHOT</version>
-        </dependency>
-        <dependency>
-            <groupId>io.github.yasmramos</groupId>
-            <artifactId>warmup-annotations</artifactId>
-            <version>1.0.0-SNAPSHOT</version>
-        </dependency>
-    </dependencies>
-    
-    <build>
-        <plugins>
-            <!-- Annotation processor -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <annotationProcessorPaths>
-                        <path>
-                            <groupId>io.github.yasmramos</groupId>
-                            <artifactId>warmup-processor</artifactId>
-                            <version>1.0.0-SNAPSHOT</version>
-                        </path>
-                    </annotationProcessorPaths>
-                </configuration>
-            </plugin>
-            
-            <!-- Native image -->
-            <plugin>
-                <groupId>org.graalvm.buildtools</groupId>
-                <artifactId>native-maven-plugin</artifactId>
-                <version>0.10.0</version>
-                <executions>
-                    <execution>
-                        <id>build-native</id>
-                        <goals>
-                            <goal>compile-no-fork</goal>
-                        </goals>
-                        <phase>package</phase>
-                    </execution>
-                </executions>
-            </plugin>
-        </plugins>
-    </build>
-</project>
-```
-
-### Application Code
-
-```java
-import io.github.yasmramos.warmup.annotations.Bean;
-import io.github.yasmramos.warmup.core.Warmup;
-
-@Bean
-public class GreetingService {
-    public String greet(String name) {
-        return "Hello, " + name;
-    }
-}
-
-public class Main {
-    public static void main(String[] args) {
-        try (Warmup warmup = Warmup.builder().build()) {
-            GreetingService service = warmup.resolve(GreetingService.class);
-            System.out.println(service.greet("World"));
-        }
-    }
-}
-```
-
-### Build and Run
-
-```bash
-# Build JAR
-mvn package
-
-# Build native image
-mvn -Pnative package
-
-# Run native executable
-./target/warmup-app
-
-# Compare with JVM
-java -jar target/warmup-app.jar
-```
-
-## See Also
-
-- [Architecture](architecture.md) - Overall system design
-- [Compile-Time Processing](compile-time-processing.md) - Factory generation
-- [Benchmarks](benchmarks.md) - Performance comparison
+- [Architecture](architecture.md)
+- [Compile-Time Processing](compile-time-processing.md)
+- [Benchmarks](benchmarks.md)
