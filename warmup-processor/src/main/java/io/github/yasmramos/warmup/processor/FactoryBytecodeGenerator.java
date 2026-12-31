@@ -1041,8 +1041,8 @@ public class FactoryBytecodeGenerator {
         String beanInternalName = getBinaryName(beanClass).replace('.', '/');
         String accessorInternalName = beanInternalName + "$$WarmupAccessor";
         String supportInternalName = "io/github/yasmramos/warmup/core/jit/AccessorSupport";
-        String fieldInternalName = "java/lang/reflect/Field";
-        String methodInternalName = "java/lang/reflect/Method";
+        String fieldInternalName = "java/lang/invoke/VarHandle";
+        String methodInternalName = "java/lang/invoke/MethodHandle";
 
         ClassWriter cw = new ClassWriter(ClassWriter.COMPUTE_FRAMES);
         cw.visit(Opcodes.V17, Opcodes.ACC_PUBLIC | Opcodes.ACC_FINAL | Opcodes.ACC_SUPER,
@@ -1062,8 +1062,9 @@ public class FactoryBytecodeGenerator {
         for (int i = 0; i < privateFields.size(); i++) {
             clinit.visitLdcInsn(Type.getType("L" + beanInternalName + ";"));
             clinit.visitLdcInsn(privateFields.get(i).getSimpleName().toString());
-            clinit.visitMethodInsn(Opcodes.INVOKESTATIC, supportInternalName, "field",
-                    "(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/reflect/Field;", false);
+            pushClassLiteral(clinit, privateFields.get(i).asType());
+            clinit.visitMethodInsn(Opcodes.INVOKESTATIC, supportInternalName, "varHandle",
+                    "(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/invoke/VarHandle;", false);
             clinit.visitFieldInsn(Opcodes.PUTSTATIC, accessorInternalName, "field" + i,
                     "L" + fieldInternalName + ";");
         }
@@ -1079,8 +1080,8 @@ public class FactoryBytecodeGenerator {
                 pushClassLiteral(clinit, params.get(k).asType());
                 clinit.visitInsn(Opcodes.AASTORE);
             }
-            clinit.visitMethodInsn(Opcodes.INVOKESTATIC, supportInternalName, "method",
-                    "(Ljava/lang/Class;Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;", false);
+            clinit.visitMethodInsn(Opcodes.INVOKESTATIC, supportInternalName, "methodHandle",
+                    "(Ljava/lang/Class;Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/invoke/MethodHandle;", false);
             clinit.visitFieldInsn(Opcodes.PUTSTATIC, accessorInternalName, "method" + j,
                     "L" + methodInternalName + ";");
         }
@@ -1097,7 +1098,7 @@ public class FactoryBytecodeGenerator {
             mv.visitVarInsn(Opcodes.ALOAD, 0);
             mv.visitVarInsn(Opcodes.ALOAD, 1);
             mv.visitMethodInsn(Opcodes.INVOKESTATIC, supportInternalName, "set",
-                    "(Ljava/lang/reflect/Field;Ljava/lang/Object;Ljava/lang/Object;)V", false);
+                    "(Ljava/lang/invoke/VarHandle;Ljava/lang/Object;Ljava/lang/Object;)V", false);
             mv.visitInsn(Opcodes.RETURN);
             mv.visitMaxs(0, 0);
             mv.visitEnd();
@@ -1135,7 +1136,7 @@ public class FactoryBytecodeGenerator {
                 slot += slotSize(paramType);
             }
             mv.visitMethodInsn(Opcodes.INVOKESTATIC, supportInternalName, "invoke",
-                    "(Ljava/lang/reflect/Method;Ljava/lang/Object;[Ljava/lang/Object;)V", false);
+                    "(Ljava/lang/invoke/MethodHandle;Ljava/lang/Object;[Ljava/lang/Object;)V", false);
             mv.visitInsn(Opcodes.RETURN);
             mv.visitMaxs(0, 0);
             mv.visitEnd();
