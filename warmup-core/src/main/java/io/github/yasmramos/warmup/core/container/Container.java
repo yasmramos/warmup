@@ -2497,7 +2497,7 @@ public class Container implements HotReloadCapable, AutoCloseable {
             if (kind == InjectionPoint.Kind.DIRECT) {
                 // Direct object reference (not a bean name)
                 if (point.fieldOrSetter()) {
-                    injectDependencyViaReflection(instance, definition.type(), null, dep, i);
+                    injectDependency(instance, definition.type(), dep, i);
                 }
                 continue;
             }
@@ -2529,70 +2529,26 @@ public class Container implements HotReloadCapable, AutoCloseable {
 
             // Inject via field or setter based on metadata
             if (point.fieldOrSetter()) {
-                injectDependencyViaReflection(instance, definition.type(), depName, resolvedDep, i);
+                injectDependency(instance, definition.type(), resolvedDep, i);
             }
         }
     }
 
     /**
-     * Injects a dependency into a bean instance via field or setter using
-     * reflection. Uses cached injection metadata from BeanDefinition when
-     * available.
+     * Injects a dependency into a bean instance through its {@code @Inject}
+     * field or setter.
+     *
+     * <p>The member is looked up once per type by {@link InjectionPlan} and
+     * invoked through a {@code VarHandle}/{@code MethodHandle}, so a second bean
+     * of the same type pays no reflective scan.</p>
      *
      * @param instance the bean instance
      * @param beanType the bean class
-     * @param depName the dependency name (for diagnostics)
      * @param dependency the resolved dependency to inject
      * @param depIndex the index of the dependency in the dependencies array
      */
-    private void injectDependencyViaReflection(Object instance, Class<?> beanType, String depName,
-            Object dependency, int depIndex) {
-        // Try to find the field or setter method to inject into
-        // For field injection: find @Inject field of the dependency type
-        // For setter injection: find @Inject setter method with the dependency type parameter
-
-        // First, try field injection
-        java.lang.reflect.Field[] fields = beanType.getDeclaredFields();
-        int fieldCount = 0;
-        for (java.lang.reflect.Field field : fields) {
-            if (field.isAnnotationPresent(io.github.yasmramos.warmup.annotations.Inject.class)) {
-                if (fieldCount == depIndex) {
-                    // This is the field to inject
-                    try {
-                        field.setAccessible(true);
-                        field.set(instance, dependency);
-                        return;
-                    } catch (IllegalAccessException | IllegalArgumentException e) {
-                        throw new RuntimeException("Failed to inject field dependency: " + field.getName(), e);
-                    }
-                }
-                fieldCount++;
-            }
-        }
-
-        // If not a field, try setter injection
-        // Calculate setter index by subtracting field count from depIndex
-        int setterIndex = depIndex - fieldCount;
-        if (setterIndex >= 0) {
-            java.lang.reflect.Method[] methods = beanType.getDeclaredMethods();
-            int currentSetterIndex = 0;
-            for (java.lang.reflect.Method method : methods) {
-                if (method.isAnnotationPresent(io.github.yasmramos.warmup.annotations.Inject.class)
-                        && method.getName().startsWith("set") && method.getParameterCount() == 1) {
-                    if (currentSetterIndex == setterIndex) {
-                        // This is the setter to invoke
-                        try {
-                            method.setAccessible(true);
-                            method.invoke(instance, dependency);
-                            return;
-                        } catch (IllegalAccessException | InvocationTargetException e) {
-                            throw new RuntimeException("Failed to invoke setter: " + method.getName(), e);
-                        }
-                    }
-                    currentSetterIndex++;
-                }
-            }
-        }
+    private void injectDependency(Object instance, Class<?> beanType, Object dependency, int depIndex) {
+        InjectionPlan.of(beanType).inject(instance, depIndex, dependency);
     }
 
     /**
