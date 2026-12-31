@@ -31,6 +31,8 @@ import io.github.yasmramos.warmup.core.scope.Scope;
 import io.github.yasmramos.warmup.core.scope.ScopeHandler;
 
 import java.lang.System.Logger;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -572,6 +574,46 @@ public class Container implements HotReloadCapable, AutoCloseable {
      * </ol>
      */
     @SuppressWarnings("unchecked")
+    /**
+     * Resolves an {@code @EventListener} method into a handle once, when the
+     * listener is registered.
+     *
+     * <p>The dispatch path used to call {@code setAccessible} and
+     * {@code Method.invoke} on every published event. Resolving the handle at
+     * registration keeps the per-event cost to an invocation, and native-image
+     * can compile it without reflective member metadata.</p>
+     *
+     * @param method the listener method
+     * @return the handle, or {@code null} when the declaring class does not open
+     *         its package to Warmup (the caller then falls back to reflection)
+     */
+    private static MethodHandle eventListenerHandle(Method method) {
+        try {
+            MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(
+                    method.getDeclaringClass(), MethodHandles.lookup());
+            return lookup.unreflect(method);
+        } catch (IllegalAccessException notOpen) {
+            return null;
+        }
+    }
+
+    private static void invokeEventListener(Method method, MethodHandle handle, Object bean, Object event) {
+        try {
+            if (handle != null) {
+                handle.invoke(bean, event);
+            } else {
+                method.setAccessible(true);
+                method.invoke(bean, event);
+            }
+        } catch (RuntimeException | IllegalAccessException | InvocationTargetException e) {
+            LOG.log(Logger.Level.ERROR, () -> "Error invoking event listener: " + e.getMessage(), e);
+        } catch (Error e) {
+            throw e;
+        } catch (Throwable checked) {
+            LOG.log(Logger.Level.ERROR, () -> "Error invoking event listener: " + checked.getMessage(), checked);
+        }
+    }
+
     private void registerEventListeners() {
         // Get all registered bean names
         Set<String> beanNames = factoryCache.keySet();
@@ -604,15 +646,10 @@ public class Container implements HotReloadCapable, AutoCloseable {
                         Class<?> eventType = parameters[0].getType();
 
                         // Create a consumer that invokes the method on the bean instance
+                        MethodHandle handle = eventListenerHandle(method);
                         @SuppressWarnings("unchecked")
-                        Consumer<Object> listener = (Consumer<Object>) (event) -> {
-                            try {
-                                method.setAccessible(true);
-                                method.invoke(bean, event);
-                            } catch (IllegalAccessException | InvocationTargetException e) {
-                                LOG.log(Logger.Level.ERROR, () -> "Error invoking event listener: " + e.getMessage(), e);
-                            }
-                        };
+                        Consumer<Object> listener = (Consumer<Object>) (event) ->
+                                invokeEventListener(method, handle, bean, event);
 
                         // Register the listener with the event publisher
                         eventPublisher.addListener((Class<Object>) eventType, listener);
@@ -665,18 +702,14 @@ public class Container implements HotReloadCapable, AutoCloseable {
 
                 // Register a listener that resolves the bean lazily so the container does not
                 // eagerly create beans just to inspect their listeners.
+                MethodHandle handle = eventListenerHandle(method);
                 @SuppressWarnings("unchecked")
                 Consumer<Object> listener = (Consumer<Object>) (event) -> {
-                    try {
-                        Object bean = resolveByName(beanName);
-                        if (bean == null) {
-                            return;
-                        }
-                        method.setAccessible(true);
-                        method.invoke(bean, event);
-                    } catch (IllegalAccessException | InvocationTargetException | RuntimeException e) {
-                        LOG.log(Logger.Level.ERROR, () -> "Error invoking event listener: " + e.getMessage(), e);
+                    Object bean = resolveByName(beanName);
+                    if (bean == null) {
+                        return;
                     }
+                    invokeEventListener(method, handle, bean, event);
                 };
                 eventPublisher.addListener((Class<Object>) eventType, listener);
             }
