@@ -583,9 +583,9 @@ Rule: if an agent sees a P2 issue, label it 0.2.0 and do not implement it.
 
 10.10. Do not create God Classes
 
-    ❌ Container with >1500 lines (it is already at ~1700).
+    ❌ Container with >1500 lines (it is already at 2933).
 
-    ❌ WarmupProcessor with >1000 lines (it is already at ~1200).
+    ❌ WarmupProcessor with >1000 lines (it is already at 1976).
 
     ✅ Extract specialized classes (ValueResolver, BeanDiscovery, FxHotReload).
 
@@ -729,9 +729,9 @@ git push origin feature/container-fix-classvalue-invalidation
 
     README.md — positioning, quick start, features.
 
-    ROADMAP.md — 6-month plan (pending).
+    ROADMAP.md — 1.0.0 gates, 1.1 candidates, and what is deliberately not built.
 
-    CHANGELOG.md — changes per version (pending).
+    CHANGELOG.md — changes per version (Keep a Changelog).
 
     CONTRIBUTING.md — how to contribute (pending).
 
